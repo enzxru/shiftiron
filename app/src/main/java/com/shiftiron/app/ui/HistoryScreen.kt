@@ -1,0 +1,75 @@
+package com.shiftiron.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.shiftiron.app.domain.formatSetLoad
+import com.shiftiron.app.domain.formatShortDate
+import com.shiftiron.app.domain.sessionVolume
+import com.shiftiron.app.domain.shiftLabel
+import com.shiftiron.app.domain.trimNumber
+import com.shiftiron.app.ui.theme.ShiftColors
+
+@Composable
+fun HistoryScreen(state: AppState) {
+    var open by remember { mutableStateOf<String?>(null) }
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("LOG", color = ShiftColors.Cyan, fontSize = 11.sp, letterSpacing = 1.2.sp)
+        Text("History", fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Finished sessions stay here when you archive, switch, or duplicate a program.",
+            color = ShiftColors.Muted,
+        )
+        if (state.sessions.isEmpty()) {
+            SectionCard {
+                Text("No sessions yet. Start tonight's day from Today.", Modifier.padding(16.dp), color = ShiftColors.Muted)
+            }
+        }
+        state.sessions.forEach { session ->
+            val volume = sessionVolume(session)
+            SectionCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(session.dayName, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "${formatShortDate(session.date)} · ${session.programName} · ${shiftLabel(session.shiftLoad)}",
+                        color = ShiftColors.Muted,
+                    )
+                    Text(
+                        if (session.completed) "${trimNumber(volume)} lb volume" else "In progress",
+                        color = if (session.completed) ShiftColors.Steel else ShiftColors.Cyan,
+                    )
+                    QuietButton(if (open == session.id) "Hide" else "Sets") {
+                        open = if (open == session.id) null else session.id
+                    }
+                    if (open == session.id) {
+                        session.exercises.forEach { block ->
+                            Text(block.name, fontWeight = FontWeight.SemiBold)
+                            block.sets.filter { it.completed }.forEach { set ->
+                                Text(
+                                    "${formatSetLoad(set.weight, set.reps)} · RIR ${set.rir ?: "—"}${if (set.note.isBlank()) "" else " · ${set.note}"}",
+                                    color = ShiftColors.Steel,
+                                )
+                            }
+                            if (block.note.isNotBlank()) Text(block.note, color = ShiftColors.Muted)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
