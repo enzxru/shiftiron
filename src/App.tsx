@@ -1,0 +1,141 @@
+import { Dumbbell, History, Layers, Settings } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { HistoryScreen } from "@/screens/HistoryScreen.tsx";
+import { DayEditor, ProgramEditor, ProgramsScreen } from "@/screens/ProgramsScreen.tsx";
+import { SettingsScreen } from "@/screens/SettingsScreen.tsx";
+import { TodayScreen } from "@/screens/TodayScreen.tsx";
+import { WorkoutScreen } from "@/screens/WorkoutScreen.tsx";
+import { primeAudio } from "@/lib/audio.ts";
+import { reminderDue, todayISO } from "@/lib/dates.ts";
+import { reminderCopy } from "@/lib/training.ts";
+import { StoreProvider, useStore } from "@/state/store.tsx";
+
+type Route =
+  | { screen: "today" | "programs" | "history" | "settings" | "workout" }
+  | { screen: "program"; programId: string }
+  | { screen: "day"; programId: string; dayId: string };
+
+export function App() {
+  return (
+    <StoreProvider>
+      <Shell />
+    </StoreProvider>
+  );
+}
+
+function Shell() {
+  const store = useStore();
+  const [route, setRoute] = useState<Route>({ screen: "today" });
+
+  useEffect(() => {
+    const unlock = () => primeAudio();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, []);
+
+  useEffect(() => {
+    if (!store.settings.reminderEnabled) return;
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    const tick = () => {
+      if (store.settings.lastReminderOn === todayISO()) return;
+      if (!reminderDue(store.settings.reminderTime)) return;
+      const copy = reminderCopy(store.activeProgram, store.settings.shiftLoad);
+      void (async () => {
+        const options: NotificationOptions = {
+          body: copy.body,
+          icon: "/icon-192.png",
+          badge: "/icon-192.png",
+          tag: "shiftiron-tonight",
+        };
+        const registration =
+          "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+        if (registration) await registration.showNotification(copy.title, options);
+        else new Notification(copy.title, options);
+        store.markReminded(todayISO());
+      })();
+    };
+    tick();
+    const timer = window.setInterval(tick, 20_000);
+    return () => window.clearInterval(timer);
+  }, [store]);
+
+  const top = route.screen === "program" || route.screen === "day" ? "programs" : route.screen === "workout" ? "today" : route.screen;
+
+  return (
+    <div className="mx-auto min-h-dvh w-full max-w-[480px]">
+      <main className="px-4 pb-28">
+        {route.screen === "today" ? (
+          <TodayScreen
+            onStart={() => {
+              const id = store.startSession();
+              if (id) setRoute({ screen: "workout" });
+            }}
+            onPlans={() => setRoute({ screen: "programs" })}
+          />
+        ) : null}
+        {route.screen === "workout" ? (
+          <WorkoutScreen onDone={() => setRoute({ screen: "today" })} />
+        ) : null}
+        {route.screen === "programs" ? (
+          <ProgramsScreen onOpenProgram={(programId) => setRoute({ screen: "program", programId })} />
+        ) : null}
+        {route.screen === "program" ? (
+          <ProgramEditor
+            programId={route.programId}
+            onBack={() => setRoute({ screen: "programs" })}
+            onOpenDay={(dayId) => setRoute({ screen: "day", programId: route.programId, dayId })}
+          />
+        ) : null}
+        {route.screen === "day" ? (
+          <DayEditor
+            programId={route.programId}
+            dayId={route.dayId}
+            onBack={() => setRoute({ screen: "program", programId: route.programId })}
+          />
+        ) : null}
+        {route.screen === "history" ? <HistoryScreen /> : null}
+        {route.screen === "settings" ? <SettingsScreen /> : null}
+      </main>
+      {store.activeSession && route.screen !== "workout" ? (
+        <button
+          type="button"
+          onClick={() => setRoute({ screen: "workout" })}
+          className="fixed bottom-24 left-1/2 z-30 w-[min(100%-2rem,448px)] -translate-x-1/2 rounded-2xl bg-cyan px-4 py-3 text-left text-sm font-semibold text-primary-foreground"
+        >
+          Session in progress · {store.activeSession.dayName}
+        </button>
+      ) : null}
+      <nav className="fixed bottom-0 left-1/2 z-40 w-full max-w-[480px] -translate-x-1/2 border-t border-border bg-obsidian/95 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur">
+        <div className="grid grid-cols-4">
+          <NavButton label="Today" icon={<Dumbbell className="size-5" />} selected={top === "today"} onClick={() => setRoute({ screen: "today" })} />
+          <NavButton label="Plans" icon={<Layers className="size-5" />} selected={top === "programs"} onClick={() => setRoute({ screen: "programs" })} />
+          <NavButton label="Log" icon={<History className="size-5" />} selected={top === "history"} onClick={() => setRoute({ screen: "history" })} />
+          <NavButton label="Settings" icon={<Settings className="size-5" />} selected={top === "settings"} onClick={() => setRoute({ screen: "settings" })} />
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+function NavButton({
+  label,
+  icon,
+  selected,
+  onClick,
+}: {
+  label: string;
+  icon: ReactNode;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex h-14 flex-col items-center justify-center gap-1 text-[11px] ${selected ? "text-cyan" : "text-muted-foreground"}`}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
