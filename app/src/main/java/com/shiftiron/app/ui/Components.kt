@@ -1,24 +1,41 @@
 package com.shiftiron.app.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.shiftiron.app.domain.Intensity
+import com.shiftiron.app.domain.intensityGuidance
+import com.shiftiron.app.domain.todayIso
+import com.shiftiron.app.model.FuelDay
 import com.shiftiron.app.model.FuelTargets
 import com.shiftiron.app.ui.theme.ShiftColors
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun TouchButton(
@@ -52,7 +69,42 @@ fun SectionCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
 }
 
 @Composable
-fun ShiftFuelCard() {
+fun IntensityBanner(fuel: FuelDay?) {
+    val guidance = fuel?.let(::intensityGuidance)
+    val accent = when (guidance?.intensity) {
+        Intensity.Push -> ShiftColors.Cyan
+        Intensity.Controlled -> ShiftColors.Steel
+        Intensity.Gi -> ShiftColors.Warn
+        null -> ShiftColors.Steel
+    }
+    SectionCard {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                "TONIGHT'S TRAINING INTENSITY GUIDANCE",
+                color = accent,
+                fontSize = 11.sp,
+                letterSpacing = 1.1.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (guidance == null) {
+                Text("Waiting on today's numbers", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "No ShiftFuel update has arrived today. Enter calories, macros, and steps on the card. Until then, keep working sets at 1–2 RIR.",
+                    color = ShiftColors.Muted,
+                )
+            } else {
+                Text(guidance.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = accent)
+                Text(guidance.body, color = ShiftColors.Ink)
+            }
+        }
+    }
+}
+
+@Composable
+fun ShiftFuelCard(today: FuelDay?, onSave: (FuelDay) -> Unit) {
+    val ceiling = today?.calorieCeiling?.takeIf { it > 0 } ?: FuelTargets.KCAL
+    val cap = today?.fatHardCapG?.takeIf { it > 0 } ?: FuelTargets.FAT_GUARDRAIL
+    var editing by remember(today?.date, today?.updatedAtEpoch, today?.source) { mutableStateOf(today == null) }
     SectionCard {
         Column(Modifier.padding(16.dp)) {
             Row {
@@ -62,21 +114,47 @@ fun ShiftFuelCard() {
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                Text("${FuelTargets.KCAL} kcal ceiling")
+                Text("$ceiling kcal ceiling")
+            }
+            if (today == null) {
+                Text(
+                    "No update for ${formatDay(todayIso())}. The plan stays ${FuelTargets.KCAL} kcal, ${FuelTargets.PROTEIN} g protein, ${FuelTargets.CARBS} g carbs, ${FuelTargets.FAT} g fat, hard stop ${FuelTargets.FAT_GUARDRAIL} g.",
+                    color = ShiftColors.Muted,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            } else {
+                Text(
+                    if (today.fromShiftFuel) "From ShiftFuel · ${formatEpoch(today.updatedAtEpoch)}" else "Entered on this phone · ${formatEpoch(today.updatedAtEpoch)}",
+                    color = ShiftColors.Steel,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                Text(
+                    "${formatCount(today.caloriesConsumed)} / ${formatCount(ceiling)} kcal · ${formatCount(today.stepsToday)} steps",
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                LinearProgressIndicator(
+                    progress = { (today.caloriesConsumed / ceiling.toFloat()).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    color = ShiftColors.Cyan,
+                    trackColor = ShiftColors.Secondary,
+                )
             }
             Row(Modifier.padding(top = 12.dp)) {
-                Macro("Protein", "${FuelTargets.PROTEIN} g", Modifier.weight(1f))
-                Macro("Carbs", "${FuelTargets.CARBS} g", Modifier.weight(1f).padding(horizontal = 6.dp))
-                Macro("Fat", "${FuelTargets.FAT} g", Modifier.weight(1f))
+                Macro("Protein", if (today == null) "${FuelTargets.PROTEIN} g" else "${today.proteinG} g", Modifier.weight(1f))
+                Macro("Carbs", if (today == null) "${FuelTargets.CARBS} g" else "${today.carbsG} g", Modifier.weight(1f).padding(horizontal = 6.dp))
+                Macro("Fat", if (today == null) "${FuelTargets.FAT} g" else "${today.fatG} g", Modifier.weight(1f))
             }
+            val fatNow = today?.fatG ?: FuelTargets.FAT
+            val fatColor = if (fatNow > cap) ShiftColors.Danger else if (fatNow > FuelTargets.FAT) ShiftColors.Warn else ShiftColors.Cyan
             Row(Modifier.padding(top = 12.dp)) {
-                Text("FAT TARGET", color = ShiftColors.Muted, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
-                Text("Hard stop ${FuelTargets.FAT_GUARDRAIL} g", color = ShiftColors.Warn, style = MaterialTheme.typography.labelSmall)
+                Text("FAT ${if (today == null) "TARGET" else "$fatNow g"}", color = ShiftColors.Muted, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+                Text("Hard stop $cap g", color = ShiftColors.Warn, style = MaterialTheme.typography.labelSmall)
             }
             LinearProgressIndicator(
-                progress = { FuelTargets.FAT / FuelTargets.FAT_GUARDRAIL.toFloat() },
+                progress = { (fatNow / cap.toFloat()).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                color = ShiftColors.Cyan,
+                color = fatColor,
                 trackColor = ShiftColors.Secondary,
             )
             Text(
@@ -89,13 +167,120 @@ fun ShiftFuelCard() {
                 color = ShiftColors.Muted,
                 modifier = Modifier.padding(top = 6.dp),
             )
-            Text(
-                "These are your daily limits, stored on this phone. ShiftIron does not track meals.",
-                color = ShiftColors.Muted,
-                modifier = Modifier.padding(top = 6.dp),
-            )
+            if (today != null && !editing) {
+                TouchButton(
+                    if (today.fromShiftFuel) "Override today's numbers" else "Edit today's numbers",
+                    outline = true,
+                    modifier = Modifier.padding(top = 12.dp),
+                ) { editing = true }
+            }
+            if (editing) {
+                FuelEditor(today, ceiling, cap, onSave)
+            }
         }
     }
+}
+
+@Composable
+private fun FuelEditor(today: FuelDay?, ceiling: Int, cap: Int, onSave: (FuelDay) -> Unit) {
+    var calories by remember(today?.updatedAtEpoch) { mutableStateOf(today?.caloriesConsumed?.toString().orEmpty()) }
+    var protein by remember(today?.updatedAtEpoch) { mutableStateOf(today?.proteinG?.toString().orEmpty()) }
+    var carbs by remember(today?.updatedAtEpoch) { mutableStateOf(today?.carbsG?.toString().orEmpty()) }
+    var fat by remember(today?.updatedAtEpoch) { mutableStateOf(today?.fatG?.toString().orEmpty()) }
+    var steps by remember(today?.updatedAtEpoch) { mutableStateOf(today?.stepsToday?.toString().orEmpty()) }
+    var calorieCap by remember(today?.updatedAtEpoch) { mutableStateOf(ceiling.toString()) }
+    var fatCap by remember(today?.updatedAtEpoch) { mutableStateOf(cap.toString()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            if (today == null) "Enter today's numbers" else "Override today's numbers",
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            "Used when ShiftFuel has not sent an update today. Saving replaces the numbers on this phone until the next broadcast.",
+            color = ShiftColors.Muted,
+        )
+        CountField("Calories eaten", calories) { calories = it }
+        CountField("Calorie ceiling", calorieCap) { calorieCap = it }
+        CountField("Protein g", protein) { protein = it }
+        CountField("Carbs g", carbs) { carbs = it }
+        CountField("Fat g", fat) { fat = it }
+        CountField("Fat hard cap g", fatCap) { fatCap = it }
+        CountField("Steps today", steps) { steps = it }
+        if (error != null) Text(error!!, color = ShiftColors.Warn)
+        TouchButton("Save today's fuel") {
+            val parsed = parseFuel(calories, calorieCap, protein, carbs, fat, fatCap, steps)
+            if (parsed == null) {
+                error = "Use whole numbers. Calories up to 20,000, macros up to 1,000, steps up to 200,000."
+            } else {
+                error = null
+                onSave(parsed)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CountField(label: String, value: String, onValue: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onValue(it.filter { ch -> ch.isDigit() }.take(6)) },
+        label = { Text(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+private fun parseFuel(
+    calories: String,
+    ceiling: String,
+    protein: String,
+    carbs: String,
+    fat: String,
+    fatCap: String,
+    steps: String,
+): FuelDay? {
+    val eaten = count(calories, 20_000) ?: return null
+    val capKcal = count(ceiling, 20_000) ?: return null
+    val proteinG = count(protein, 1_000) ?: return null
+    val carbsG = count(carbs, 1_000) ?: return null
+    val fatG = count(fat, 1_000) ?: return null
+    val hardCap = count(fatCap, 1_000) ?: return null
+    val stepsToday = count(steps, 200_000) ?: return null
+    if (capKcal == 0 || hardCap == 0) return null
+    return FuelDay(
+        date = todayIso(),
+        caloriesConsumed = eaten,
+        calorieCeiling = capKcal,
+        proteinG = proteinG,
+        carbsG = carbsG,
+        fatG = fatG,
+        fatHardCapG = hardCap,
+        stepsToday = stepsToday,
+        updatedAtEpoch = System.currentTimeMillis(),
+        source = FuelDay.SOURCE_MANUAL,
+    )
+}
+
+private fun count(raw: String, max: Int): Int? {
+    if (raw.isBlank()) return null
+    val value = raw.toIntOrNull() ?: return null
+    if (value !in 0..max) return null
+    return value
+}
+
+private fun formatCount(value: Int): String = "%,d".format(Locale.US, value)
+
+private fun formatDay(iso: String): String {
+    val date = runCatching { java.time.LocalDate.parse(iso) }.getOrNull() ?: return iso
+    return date.format(DateTimeFormatter.ofPattern("MMM d", Locale.US))
+}
+
+private fun formatEpoch(epoch: Long): String {
+    val millis = if (epoch in 1..9_999_999_999L) epoch * 1000 else epoch
+    val time = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+    return time.format(DateTimeFormatter.ofPattern("h:mm a", Locale.US))
 }
 
 @Composable

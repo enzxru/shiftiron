@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <queries>
+        <package android:name="com.vesperasoftworks.shiftfuel" />
+    </queries>
+
     <application
         android:name=".ShiftIronApp"
         android:allowBackup="false"
@@ -37,6 +41,14 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".fuel.ShiftFuelUpdateReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.vesperasoftworks.ACTION_SHIFT_FUEL_UPDATE" />
             </intent-filter>
         </receiver>
     </application>

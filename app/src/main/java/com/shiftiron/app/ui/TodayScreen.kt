@@ -61,6 +61,7 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
                 }
             }
         }
+        IntensityBanner(state.fuelToday)
         SectionCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("UP NEXT", color = ShiftColors.Steel, fontSize = 11.sp, letterSpacing = 1.2.sp)
@@ -124,7 +125,7 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
                 Text(GYM_EQUIPMENT.joinToString(" · "), color = ShiftColors.Steel)
             }
         }
-        ShiftFuelCard()
+        ShiftFuelCard(state.fuelToday) { vm.saveFuel(it) }
     }
 }
 

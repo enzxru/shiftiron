@@ -4,12 +4,14 @@ import android.content.Context
 import androidx.room.withTransaction
 import com.shiftiron.app.domain.blankSet
 import com.shiftiron.app.domain.dayAt
+import com.shiftiron.app.domain.intensityGuidance
 import com.shiftiron.app.domain.mapBlock
 import com.shiftiron.app.domain.nowIso
 import com.shiftiron.app.domain.previousTopSet
 import com.shiftiron.app.domain.todayIso
 import com.shiftiron.app.domain.uid
 import com.shiftiron.app.model.Exercise
+import com.shiftiron.app.model.FuelDay
 import com.shiftiron.app.model.LATE_NIGHT_PROGRAM_ID
 import com.shiftiron.app.model.Program
 import com.shiftiron.app.model.ProgramDay
@@ -19,6 +21,7 @@ import com.shiftiron.app.model.Settings
 import com.shiftiron.app.model.Snapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 class Repository(private val context: Context, private val db: ShiftIronDatabase) {
     fun observe(): Flow<Snapshot> = combine(
@@ -33,6 +36,14 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
             sessions = sessions.map { it.toModel() },
             settings = settings?.toModel() ?: Settings(),
         )
+    }
+
+    fun observeFuel(): Flow<FuelDay?> = db.fuel().observe().map { rows ->
+        rows.firstOrNull { it.date == todayIso() }?.toModel()
+    }
+
+    suspend fun saveFuel(day: FuelDay) {
+        db.fuel().upsert(day.toEntity())
     }
 
     suspend fun ensureSeeded() {
@@ -98,6 +109,7 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
 
     suspend fun startSession(): String? {
         var created: String? = null
+        val trimAccessory = db.fuel().forDate(todayIso())?.toModel()?.let(::intensityGuidance)?.trimAccessory == true
         edit { current ->
             val existing = current.sessions.find {
                 it.id == current.settings.activeSessionId && !it.completed
@@ -127,7 +139,7 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
                         exerciseId = exerciseId,
                         name = exercise?.name ?: "Exercise",
                         note = "",
-                        sets = List(exercise?.defaultSets ?: 3) {
+                        sets = List(setCount(exercise, trimAccessory)) {
                             blankSet(weight = previous?.weight)
                         },
                     )
@@ -257,6 +269,11 @@ fun patchProgram(snapshot: Snapshot, programId: String, recipe: (Program) -> Pro
     return snapshot.copy(
         programs = snapshot.programs.map { if (it.id == programId) recipe(it) else it },
     )
+}
+
+private fun setCount(exercise: Exercise?, trimAccessory: Boolean): Int {
+    val programmed = (exercise?.defaultSets ?: 3).coerceIn(1, 8)
+    return if (trimAccessory && programmed <= 2) programmed - 1 else programmed
 }
 
 fun nextActiveId(programs: List<Program>, removedId: String): String? {

@@ -1,12 +1,5 @@
 package com.shiftiron.app.ui
 
-import android.content.Context
-import android.media.AudioManager
-import android.media.ToneGenerator
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -37,6 +29,7 @@ import com.shiftiron.app.domain.formatMinutes
 import com.shiftiron.app.domain.formatSetLoad
 import com.shiftiron.app.domain.formatShortDate
 import com.shiftiron.app.domain.previousTopSet
+import com.shiftiron.app.domain.restSecondsFor
 import com.shiftiron.app.domain.trimNumber
 import com.shiftiron.app.model.SetLog
 import com.shiftiron.app.ui.theme.ShiftColors
@@ -46,7 +39,6 @@ import kotlin.math.roundToInt
 @Composable
 fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
     val session = state.activeSession
-    val context = LocalContext.current
     val restUntil by vm.restUntil.collectAsState()
     var remaining by remember { mutableIntStateOf(0) }
     LaunchedEffect(restUntil) {
@@ -58,11 +50,7 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
         while (true) {
             val left = ((until - System.currentTimeMillis()) / 1000).toInt()
             remaining = left.coerceAtLeast(0)
-            if (left <= 0) {
-                buzz(context)
-                vm.setRestUntil(null)
-                break
-            }
+            if (left <= 0) break
             delay(200)
         }
     }
@@ -95,10 +83,12 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
         )
         Text(session.dayName, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
         Text("Leave 1–2 RIR. Fat hard stop 85 g after you eat.", color = ShiftColors.Muted)
+        IntensityBanner(state.fuelToday)
         if (remaining > 0) {
             SectionCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Rest ${formatMinutes(remaining)}", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = ShiftColors.Cyan)
+                    Text("A buzz and a tone play when this hits zero.", color = ShiftColors.Muted)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TouchButton("+15s", Modifier.weight(1f), outline = true) {
                             vm.setRestUntil(System.currentTimeMillis() + (remaining + 15) * 1000L)
@@ -133,8 +123,14 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
                         outline = openId != block.exerciseId,
                     ) { openId = if (openId == block.exerciseId) null else block.exerciseId }
                     if (openId == block.exerciseId) {
+                        val rest = restSecondsFor(
+                            template?.name ?: block.name,
+                            template?.equipment ?: "",
+                            template?.restSeconds ?: state.settings.restSeconds,
+                            state.fuelToday,
+                        )
                         Text(
-                            template?.let { "${it.repRange} · rest ${it.restSeconds}s" } ?: "Custom",
+                            template?.let { "${it.repRange} · rest ${rest}s" } ?: "Custom · rest ${rest}s",
                             color = ShiftColors.Muted,
                         )
                         block.sets.forEachIndexed { index, set ->
@@ -146,12 +142,7 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
                                 onRir = { vm.updateSet(session.id, block.exerciseId, set.id, rir = it, rirSet = true) },
                                 onNote = { vm.updateSet(session.id, block.exerciseId, set.id, note = it) },
                                 onLog = {
-                                    vm.logSet(
-                                        session.id,
-                                        block.exerciseId,
-                                        set.id,
-                                        template?.restSeconds ?: state.settings.restSeconds,
-                                    )
+                                    vm.logSet(session.id, block.exerciseId, set.id, rest)
                                 },
                                 onRemove = { vm.removeSet(session.id, block.exerciseId, set.id) },
                             )
@@ -271,23 +262,4 @@ private fun sanitizeDecimal(raw: String): String {
     val filtered = raw.filter { it.isDigit() || it == '.' }
     val parts = filtered.split('.')
     return if (parts.size <= 2) filtered else parts[0] + "." + parts.drop(1).joinToString("")
-}
-
-private fun buzz(context: Context) {
-    val vibrator = if (Build.VERSION.SDK_INT >= 31) {
-        context.getSystemService(VibratorManager::class.java)?.defaultVibrator
-    } else {
-        @Suppress("DEPRECATION")
-        context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-    }
-    if (Build.VERSION.SDK_INT >= 26) {
-        vibrator?.vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))
-    } else {
-        @Suppress("DEPRECATION")
-        vibrator?.vibrate(180)
-    }
-    runCatching {
-        val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
-        tone.startTone(ToneGenerator.TONE_PROP_BEEP, 180)
-    }
 }

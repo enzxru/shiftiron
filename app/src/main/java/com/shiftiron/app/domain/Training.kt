@@ -1,5 +1,7 @@
 package com.shiftiron.app.domain
 
+import com.shiftiron.app.model.FuelDay
+import com.shiftiron.app.model.FuelTargets
 import com.shiftiron.app.model.Program
 import com.shiftiron.app.model.ProgramDay
 import com.shiftiron.app.model.Session
@@ -185,6 +187,90 @@ fun reminderDue(time: String, now: LocalTime = LocalTime.now(), windowMinutes: L
     val delta = java.time.Duration.between(target, now).toMinutes()
     return delta in 0..windowMinutes
 }
+
+enum class Intensity {
+    Push,
+    Controlled,
+    Gi,
+}
+
+data class IntensityGuidance(
+    val intensity: Intensity,
+    val title: String,
+    val body: String,
+    val trimAccessory: Boolean,
+)
+
+fun intensityGuidance(fuel: FuelDay): IntensityGuidance {
+    val lowCarb = fuel.carbsG < SOLID_CARBS
+    val lowProtein = fuel.proteinG < SOLID_PROTEIN
+    val lowCalorie = fuel.caloriesConsumed < FUELED_CALORIES
+    val highSteps = fuel.stepsToday >= STEP_LIMIT
+    val fatHigh = fuel.fatG > FuelTargets.FAT
+    val shortFuel = lowCarb || lowProtein || lowCalorie || highSteps
+    val cap = fuel.fatHardCapG.takeIf { it > 0 } ?: FuelTargets.FAT_GUARDRAIL
+    if (fatHigh) {
+        val fatWhere = when {
+            fuel.fatG > cap -> "over the $cap g cap"
+            fuel.fatG == cap -> "at the $cap g cap"
+            else -> "approaching the $cap g cap"
+        }
+        val volume = if (shortFuel) {
+            " Stay at 2 RIR and drop one accessory set as well. ${volumeBecause(lowCarb, lowProtein, lowCalorie, highSteps)}"
+        } else {
+            ""
+        }
+        return IntensityGuidance(
+            intensity = Intensity.Gi,
+            title = "GI-Friendly Pace",
+            body = "Fat is ${fuel.fatG} g, over the ${FuelTargets.FAT} g target and $fatWhere. Take longer rest on the squat rack, leg press, and belt squat.$volume",
+            trimAccessory = shortFuel,
+        )
+    }
+    if (shortFuel) {
+        return IntensityGuidance(
+            intensity = Intensity.Controlled,
+            title = "Controlled Volume",
+            body = "Stay at 2 RIR. A new session drops one set on accessory work, anything programmed for 2 sets or fewer. ${volumeBecause(lowCarb, lowProtein, lowCalorie, highSteps)}",
+            trimAccessory = true,
+        )
+    }
+    return IntensityGuidance(
+        intensity = Intensity.Push,
+        title = "Push Progression",
+        body = "Protein is at least $SOLID_PROTEIN g, carbs at least $SOLID_CARBS g, calories at least $FUELED_CALORIES, steps under $STEP_LIMIT, and fat at or under ${FuelTargets.FAT_GUARDRAIL} g. Working sets at 1–2 RIR. Add a little load or a rep when the top set is clean.",
+        trimAccessory = false,
+    )
+}
+
+fun longerRestLift(name: String, equipment: String): Boolean {
+    val text = "$name $equipment".lowercase()
+    return "belt squat" in text || "leg press" in text || "squat rack" in text
+}
+
+fun restSecondsFor(name: String, equipment: String, base: Int, fuel: FuelDay?): Int {
+    val guidance = fuel?.let(::intensityGuidance) ?: return base
+    if (guidance.intensity != Intensity.Gi || !longerRestLift(name, equipment)) return base
+    return maxOf(base, GI_REST_SECONDS)
+}
+
+private fun volumeBecause(lowCarb: Boolean, lowProtein: Boolean, lowCalorie: Boolean, highSteps: Boolean): String {
+    val reasons = buildList {
+        if (lowCalorie) add("calories are under $FUELED_CALORIES")
+        if (lowCarb) add("carbs are under $SOLID_CARBS g")
+        if (lowProtein) add("protein is under $SOLID_PROTEIN g")
+        if (highSteps) add("steps are $STEP_LIMIT or more")
+    }
+    if (reasons.isEmpty()) return ""
+    val sentence = reasons.joinToString(", ")
+    return sentence.replaceFirstChar { it.uppercase() } + "."
+}
+
+private const val SOLID_PROTEIN = 100
+private const val SOLID_CARBS = 160
+private const val FUELED_CALORIES = 1500
+private const val STEP_LIMIT = 8500
+private const val GI_REST_SECONDS = 180
 
 fun mapBlock(
     exercises: List<SessionExercise>,

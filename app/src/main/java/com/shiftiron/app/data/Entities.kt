@@ -3,6 +3,7 @@ package com.shiftiron.app.data
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.shiftiron.app.model.Exercise
+import com.shiftiron.app.model.FuelDay
 import com.shiftiron.app.model.Program
 import com.shiftiron.app.model.Session
 import com.shiftiron.app.model.Settings
@@ -157,6 +158,46 @@ fun Settings.toEntity() = SettingsEntity(
     patrolDismissedOn = patrolDismissedOn,
     activeSessionId = activeSessionId,
     lastReminderOn = lastReminderOn,
+)
+
+@Entity(tableName = "fuel_updates")
+data class FuelUpdateEntity(
+    @PrimaryKey val date: String,
+    val caloriesConsumed: Int,
+    val calorieCeiling: Int,
+    val proteinG: Int,
+    val carbsG: Int,
+    val fatG: Int,
+    val fatHardCapG: Int,
+    val stepsToday: Int,
+    val updatedAtEpoch: Long,
+    val source: String,
+)
+
+fun FuelDay.toEntity() = FuelUpdateEntity(
+    date = date,
+    caloriesConsumed = caloriesConsumed,
+    calorieCeiling = calorieCeiling,
+    proteinG = proteinG,
+    carbsG = carbsG,
+    fatG = fatG,
+    fatHardCapG = fatHardCapG,
+    stepsToday = stepsToday,
+    updatedAtEpoch = updatedAtEpoch,
+    source = source,
+)
+
+fun FuelUpdateEntity.toModel() = FuelDay(
+    date = date,
+    caloriesConsumed = caloriesConsumed,
+    calorieCeiling = calorieCeiling,
+    proteinG = proteinG,
+    carbsG = carbsG,
+    fatG = fatG,
+    fatHardCapG = fatHardCapG,
+    stepsToday = stepsToday,
+    updatedAtEpoch = updatedAtEpoch,
+    source = source,
 )
 
 fun SettingsEntity.toModel() = Settings(

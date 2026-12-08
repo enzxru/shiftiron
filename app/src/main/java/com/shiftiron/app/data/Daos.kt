@@ -52,6 +52,18 @@ interface SessionDao {
 }
 
 @Dao
+interface FuelDao {
+    @Query("SELECT * FROM fuel_updates")
+    fun observe(): Flow<List<FuelUpdateEntity>>
+
+    @Query("SELECT * FROM fuel_updates WHERE date = :date LIMIT 1")
+    suspend fun forDate(date: String): FuelUpdateEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: FuelUpdateEntity)
+}
+
+@Dao
 interface SettingsDao {
     @Query("SELECT * FROM settings WHERE id = 1")
     fun observe(): Flow<SettingsEntity?>

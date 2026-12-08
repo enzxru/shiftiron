@@ -90,6 +90,26 @@ object FuelTargets {
     const val FAT_GUARDRAIL = 85
 }
 
+data class FuelDay(
+    val date: String,
+    val caloriesConsumed: Int,
+    val calorieCeiling: Int,
+    val proteinG: Int,
+    val carbsG: Int,
+    val fatG: Int,
+    val fatHardCapG: Int,
+    val stepsToday: Int,
+    val updatedAtEpoch: Long,
+    val source: String,
+) {
+    val fromShiftFuel: Boolean get() = source == SOURCE_BROADCAST
+
+    companion object {
+        const val SOURCE_BROADCAST = "broadcast"
+        const val SOURCE_MANUAL = "manual"
+    }
+}
+
 val MUSCLE_LABEL: Map<String, String> = mapOf(
     "quads" to "Quads",
     "glutes" to "Glutes",

@@ -21,6 +21,8 @@ import com.shiftiron.app.domain.swapItem
 import com.shiftiron.app.domain.todayIso
 import com.shiftiron.app.domain.uid
 import com.shiftiron.app.model.Exercise
+import com.shiftiron.app.model.FuelDay
+import com.shiftiron.app.model.FuelTargets
 import com.shiftiron.app.model.Program
 import com.shiftiron.app.model.ProgramDay
 import com.shiftiron.app.model.Session
@@ -28,6 +30,8 @@ import com.shiftiron.app.model.Settings
 import com.shiftiron.app.model.Snapshot
 import com.shiftiron.app.reminder.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +49,7 @@ data class AppState(
     val programs: List<Program> = emptyList(),
     val sessions: List<Session> = emptyList(),
     val settings: Settings = Settings(),
+    val fuelToday: FuelDay? = null,
     val message: String? = null,
 ) {
     val activeProgram: Program?
@@ -63,6 +68,7 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(app, ShiftIronDatabase.get(app))
     private val message = MutableStateFlow<String?>(null)
     val restUntil = MutableStateFlow<Long?>(null)
+    private var restJob: Job? = null
 
     private val snapshots = flow {
         repo.ensureSeeded()
@@ -70,13 +76,14 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
         emitAll(repo.observe())
     }.flowOn(Dispatchers.IO)
 
-    val state: StateFlow<AppState> = combine(snapshots, message) { snapshot, note ->
+    val state: StateFlow<AppState> = combine(snapshots, repo.observeFuel(), message) { snapshot, fuel, note ->
         AppState(
             ready = true,
             exercises = snapshot.exercises,
             programs = snapshot.programs,
             sessions = snapshot.sessions,
             settings = snapshot.settings,
+            fuelToday = fuel,
             message = note,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppState())
@@ -91,6 +98,32 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setRestUntil(until: Long?) {
         restUntil.value = until
+        restJob?.cancel()
+        restJob = null
+        if (until == null) return
+        val deadline = until
+        restJob = viewModelScope.launch {
+            val wait = deadline - System.currentTimeMillis()
+            if (wait > 0) delay(wait)
+            if (restUntil.value != deadline) return@launch
+            restUntil.value = null
+            RestAlert.play(getApplication())
+        }
+    }
+
+    fun saveFuel(day: FuelDay) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.saveFuel(
+                day.copy(
+                    date = todayIso(),
+                    calorieCeiling = day.calorieCeiling.takeIf { it > 0 } ?: FuelTargets.KCAL,
+                    fatHardCapG = day.fatHardCapG.takeIf { it > 0 } ?: FuelTargets.FAT_GUARDRAIL,
+                    updatedAtEpoch = System.currentTimeMillis(),
+                    source = FuelDay.SOURCE_MANUAL,
+                ),
+            )
+            message.value = "Today's fuel is saved on this phone."
+        }
     }
 
     fun setShiftLoad(load: String) = mutate { current ->
@@ -188,7 +221,7 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
         mutate { current ->
             current.patchSession(sessionId) { logSet(it, exerciseId, setId) }
         }
-        restUntil.value = System.currentTimeMillis() + restSeconds * 1000L
+        setRestUntil(System.currentTimeMillis() + restSeconds.coerceAtLeast(15) * 1000L)
     }
 
     fun addSet(sessionId: String, exerciseId: String) = mutate { current ->
