@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open the local URL Vite prints. `npm run build` writes the static site to `dist/`. `npm run preview` serves that build.
+Open the local URL Vite prints. The app is served under `/shiftiron/`, the same path as GitHub Pages. `npm run build` writes the static site to `dist/`. `npm run preview` serves that build.
 
 ## Phone
 
@@ -21,15 +21,9 @@ Tour days (~5,000 steps) and vehicle-patrol days (~10,000 steps) are a toggle on
 
 Export a JSON backup from Settings before clearing browser data. Import replaces the on-phone log with that file.
 
-## Cloudflare Pages
+## GitHub Pages
 
-Connect the GitHub repository and use:
-
-- Build command: `npm run build`
-- Output directory: `dist`
-- Node: 22
-
-A push to `main` deploys. `public/_redirects` sends unknown paths back to `index.html`.
+The site is published at [https://enzxru.github.io/shiftiron/](https://enzxru.github.io/shiftiron/). In the repository settings, set Pages to deploy from GitHub Actions. A push to `main` runs `.github/workflows/deploy.yml`, which builds with `npm ci` and `npm run build` and deploys `dist`. The build copies `index.html` to `404.html` so GitHub Pages can open the app on paths it does not have as files.
 
 ## Stack
 

@@ -43,12 +43,14 @@ function Shell() {
       void (async () => {
         const options: NotificationOptions = {
           body: copy.body,
-          icon: "/icon-192.png",
-          badge: "/icon-192.png",
+          icon: `${import.meta.env.BASE_URL}icon-192.png`,
+          badge: `${import.meta.env.BASE_URL}icon-192.png`,
           tag: "shiftiron-tonight",
         };
         const registration =
-          "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+          "serviceWorker" in navigator
+            ? await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL)
+            : undefined;
         if (registration) await registration.showNotification(copy.title, options);
         else new Notification(copy.title, options);
         store.markReminded(todayISO());

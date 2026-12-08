@@ -1,10 +1,16 @@
 /// <reference lib="webworker" />
 import { clientsClaim } from "workbox-core";
-import { cleanupOutdatedCaches, precacheAndRoute } from "workbox-precaching";
+import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
+import { NavigationRoute, registerRoute } from "workbox-routing";
 
 declare const self: ServiceWorkerGlobalScope;
 
+const base = import.meta.env.BASE_URL;
+const home = new URL(base, self.location.origin).href;
+const icon = `${base}icon-192.png`;
+
 precacheAndRoute(self.__WB_MANIFEST);
+registerRoute(new NavigationRoute(createHandlerBoundToURL(`${base}index.html`)));
 cleanupOutdatedCaches();
 self.skipWaiting();
 clientsClaim();
@@ -86,10 +92,10 @@ async function tick(): Promise<void> {
   if (!due(reminder.time, new Date())) return;
   await self.registration.showNotification(reminder.title || "ShiftIron", {
     body: reminder.body,
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    icon,
+    badge: icon,
     tag: "shiftiron-tonight",
-    data: { url: "/" },
+    data: { url: base },
   });
   await writeFired(db, { ...reminder, lastFiredOn: today });
 }
@@ -108,9 +114,9 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
-      const existing = clients.find((client) => client.url.includes(self.location.origin));
+      const existing = clients.find((client) => client.url.startsWith(home));
       if (existing) return existing.focus();
-      return self.clients.openWindow("/");
+      return self.clients.openWindow(home);
     }),
   );
 });

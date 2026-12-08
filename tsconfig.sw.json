@@ -5,7 +5,7 @@
     "lib": ["ES2023", "WebWorker"],
     "module": "esnext",
     "moduleResolution": "bundler",
-    "types": [],
+    "types": ["vite/client"],
     "skipLibCheck": true,
     "noEmit": true,
     "strict": true,

@@ -204,12 +204,12 @@ async function armPeriodicSync(): Promise<void> {
 async function showNote(title: string, body: string, tag: string): Promise<void> {
   const options: NotificationOptions = {
     body,
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    icon: `${import.meta.env.BASE_URL}icon-192.png`,
+    badge: `${import.meta.env.BASE_URL}icon-192.png`,
     tag,
   };
   if ("serviceWorker" in navigator) {
-    const registration = await navigator.serviceWorker.getRegistration();
+    const registration = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
     if (registration) {
       await registration.showNotification(title, options);
       return;
