@@ -41,7 +41,14 @@ export function ExerciseSheet({
                 className="max-h-64 w-full rounded-2xl object-cover"
               />
             ) : null}
-            <PoseDiagram start={diagram.start} end={diagram.end} muscles={exercise.muscles} />
+            <PoseDiagram
+              start={diagram.start}
+              end={diagram.end}
+              muscles={exercise.muscles}
+              startLabel={diagram.startLabel}
+              endLabel={diagram.endLabel}
+              motion={diagram.motion}
+            />
             <p className="text-sm text-steel">
               {exercise.muscles.map((muscle) => MUSCLE_LABEL[muscle]).join(" · ") || "Add target muscles in the editor."}
             </p>

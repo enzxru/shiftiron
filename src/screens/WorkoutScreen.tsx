@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ExerciseSheet } from "@/components/ExerciseSheet.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
@@ -165,6 +165,7 @@ function ExerciseCard({
               key={set.id}
               index={index}
               set={set}
+              primary={index === sets.findIndex((item) => !item.completed)}
               load={template?.load ?? "weight"}
               onChange={(patch) => store.updateSet(session.id, exerciseId, set.id, patch)}
               onLog={() => {
@@ -191,6 +192,7 @@ function ExerciseCard({
 function SetRow({
   index,
   set,
+  primary,
   load,
   onChange,
   onLog,
@@ -198,18 +200,25 @@ function SetRow({
 }: {
   index: number;
   set: SetLog;
+  primary: boolean;
   load: "weight" | "bodyweight";
   onChange: (patch: Partial<SetLog>) => void;
   onLog: () => void;
   onRemove: () => void;
 }) {
-  const [editing, setEditing] = useState(!set.completed);
-  if (set.completed && !editing) {
+  const [editing, setEditing] = useState(false);
+  const [plate, setPlate] = useState(5);
+  const editor = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!primary || set.completed || editing) return;
+    editor.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [primary, set.completed, editing]);
+  if (!editing && (!primary || set.completed)) {
     return (
       <button
         type="button"
         onClick={() => setEditing(true)}
-        className="flex items-center justify-between rounded-xl bg-obsidian px-3 py-3 text-left"
+        className="flex min-h-14 items-center justify-between rounded-xl bg-obsidian px-3 py-3 text-left"
       >
         <span className="text-sm text-muted-foreground">Set {index + 1}</span>
         <span className="nums text-base">
@@ -218,139 +227,164 @@ function SetRow({
       </button>
     );
   }
-  const canLog = (set.reps ?? 0) > 0 && set.rir != null;
+  const repsReady = (set.reps ?? 0) > 0;
+  const rir = set.rir ?? 2;
   return (
-    <div className="rounded-xl border border-border p-3">
+    <div ref={editor} className="rounded-xl border border-border p-3">
       <div className="mb-2 flex items-center justify-between">
         <p className="text-sm font-medium">Set {index + 1}</p>
-        <button type="button" className="text-xs text-muted-foreground" onClick={onRemove}>
+        <button type="button" className="min-h-11 px-2 text-xs text-muted-foreground" onClick={onRemove}>
           Remove
         </button>
       </div>
-      <Stepper
-        label={load === "bodyweight" ? "Added weight (lb)" : "Weight (lb)"}
+      <TapValue
+        label={load === "bodyweight" ? "Added weight" : "Weight"}
         value={set.weight}
-        placeholder={load === "bodyweight" ? "BW" : "0"}
+        empty={load === "bodyweight" ? "BW" : "—"}
+        unit="lb"
+        step={plate}
         onChange={(weight) => onChange({ weight })}
-        steps={[-5, -2.5, 2.5, 5]}
       />
-      <Stepper
+      <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Weight step">
+        {[2.5, 5, 10].map((size) => (
+          <button
+            key={size}
+            type="button"
+            aria-pressed={plate === size}
+            onClick={() => setPlate(size)}
+            className={`h-11 rounded-xl text-sm font-semibold ${
+              plate === size ? "bg-cyan text-primary-foreground" : "bg-secondary text-foreground"
+            }`}
+          >
+            {trimNumber(size)} lb
+          </button>
+        ))}
+      </div>
+      <TapValue
         label="Reps"
         value={set.reps}
-        placeholder="0"
+        empty="—"
+        unit=""
+        step={1}
         onChange={(reps) => onChange({ reps })}
-        steps={[-1, 1]}
       />
-      <div className="mt-2">
+      <div className="mt-3">
         <p className="mb-1 text-xs tracking-wide text-muted-foreground uppercase" id={`rir-${set.id}`}>
           Reps in reserve
         </p>
         <div role="radiogroup" aria-labelledby={`rir-${set.id}`} className="grid grid-cols-5 gap-1">
-          {[0, 1, 2, 3, 4].map((rir) => (
+          {[0, 1, 2, 3, 4].map((choice) => (
             <button
-              key={rir}
+              key={choice}
               type="button"
               role="radio"
-              aria-checked={set.rir === rir}
-              onClick={() => onChange({ rir })}
-              className={`h-12 rounded-xl text-base font-semibold ${
-                set.rir === rir
+              aria-checked={set.rir === choice}
+              onClick={() => onChange({ rir: choice })}
+              className={`h-14 rounded-xl text-lg font-semibold ${
+                set.rir === choice
                   ? "bg-cyan text-primary-foreground"
-                  : rir === 1 || rir === 2
+                  : choice === 1 || choice === 2
                     ? "bg-accent text-foreground"
                     : "bg-secondary text-foreground"
               }`}
             >
-              {rir === 4 ? "4+" : rir}
+              {choice === 4 ? "4+" : choice}
             </button>
           ))}
         </div>
-        {set.rir === 0 ? (
+        {rir === 0 ? (
           <p className="mt-1 text-xs text-warn">0 RIR is a grind. On these nights, leave 1–2.</p>
         ) : (
-          <p className="mt-1 text-xs text-muted-foreground">Highlighted band is the target: 1–2 RIR.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Hold − or + to keep moving. Target is 1–2 RIR.</p>
         )}
       </div>
       <Button
         type="button"
         size="touch"
         className="mt-3 w-full"
-        disabled={!canLog}
+        disabled={!repsReady}
         onClick={() => {
+          if (set.rir == null) onChange({ rir });
           onLog();
           setEditing(false);
         }}
       >
-        {canLog ? "Log set" : "Enter reps and RIR"}
+        {repsReady ? `Log set · ${rir === 4 ? "4+" : rir} RIR` : "Add reps"}
       </Button>
     </div>
   );
 }
 
-function Stepper({
+function TapValue({
   label,
   value,
-  placeholder,
-  steps,
+  empty,
+  unit,
+  step,
   onChange,
 }: {
   label: string;
   value: number | null;
-  placeholder: string;
-  steps: number[];
-  onChange: (value: number | null) => void;
+  empty: string;
+  unit: string;
+  step: number;
+  onChange: (value: number) => void;
 }) {
-  const [text, setText] = useState(value == null ? "" : trimNumber(value));
-  const field = useRef<HTMLInputElement>(null);
-  const shown = text;
-  useEffect(() => {
-    if (field.current && document.activeElement === field.current) return;
-    setText(value == null ? "" : trimNumber(value));
-  }, [value]);
-  const apply = (next: number | null) => {
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const timers = useRef<{ delay?: number; repeat?: number }>({});
+  const stop = () => {
+    window.clearTimeout(timers.current.delay);
+    window.clearInterval(timers.current.repeat);
+    timers.current = {};
+  };
+  useEffect(() => stop, []);
+  const bump = (dir: number) => {
+    const base = valueRef.current ?? 0;
+    const next = Math.max(0, Math.round((base + dir * step) * 4) / 4);
+    valueRef.current = next;
     onChange(next);
-    setText(next == null ? "" : trimNumber(next));
+  };
+  const start = (dir: number) => (event: ReactPointerEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    stop();
+    bump(dir);
+    timers.current.delay = window.setTimeout(() => {
+      timers.current.repeat = window.setInterval(() => bump(dir), 80);
+    }, 320);
   };
   return (
-    <div className="mt-2">
-      <label className="text-xs tracking-wide text-muted-foreground uppercase">{label}</label>
-      <div className="mt-1 flex items-center gap-1">
-        {steps.filter((step) => step < 0).map((step) => (
-          <Button
-            key={step}
-            type="button"
-            variant="outline"
-            className="h-12 w-12 shrink-0 px-0"
-            onClick={() => apply(Math.max(0, (value ?? 0) + step))}
-          >
-            {step}
-          </Button>
-        ))}
-        <input
-          ref={field}
-          inputMode="decimal"
-          value={shown}
-          placeholder={placeholder}
-          aria-label={label}
-          onChange={(event) => {
-            setText(event.target.value);
-            const parsed = Number(event.target.value);
-            if (event.target.value.trim() === "") onChange(null);
-            else if (Number.isFinite(parsed) && parsed >= 0) onChange(Math.round(parsed * 100) / 100);
-          }}
-          className="nums h-14 min-w-0 flex-1 rounded-xl border border-input bg-obsidian text-center text-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        />
-        {steps.filter((step) => step > 0).map((step) => (
-          <Button
-            key={step}
-            type="button"
-            variant="outline"
-            className="h-12 w-12 shrink-0 px-0"
-            onClick={() => apply((value ?? 0) + step)}
-          >
-            +{step}
-          </Button>
-        ))}
+    <div className="mt-3">
+      <p className="text-xs tracking-wide text-muted-foreground uppercase">{label}</p>
+      <div className="mt-1 grid grid-cols-[4.75rem_1fr_4.75rem] items-center gap-2">
+        <button
+          type="button"
+          aria-label={`Decrease ${label}`}
+          className="h-16 touch-none rounded-2xl bg-secondary text-3xl font-semibold select-none"
+          onPointerDown={start(-1)}
+          onPointerUp={stop}
+          onPointerLeave={stop}
+          onPointerCancel={stop}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          −
+        </button>
+        <p className="nums text-center text-4xl leading-none" aria-live="polite">
+          {value == null ? empty : trimNumber(value)}
+          {unit && value != null ? <span className="ml-1 text-base text-muted-foreground">{unit}</span> : null}
+        </p>
+        <button
+          type="button"
+          aria-label={`Increase ${label}`}
+          className="h-16 touch-none rounded-2xl bg-cyan text-3xl font-semibold text-primary-foreground select-none"
+          onPointerDown={start(1)}
+          onPointerUp={stop}
+          onPointerLeave={stop}
+          onPointerCancel={stop}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          +
+        </button>
       </div>
     </div>
   );

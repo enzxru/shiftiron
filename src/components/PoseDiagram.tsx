@@ -118,6 +118,30 @@ function line(a: Point, b: Point): string {
   return `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} L ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
 }
 
+function jointReading(pose: Pose): string {
+  const angle = arcValue(pose);
+  const n = angle.value;
+  if (angle.at === "knee") {
+    if (n < 20) return `Knee ${n}° · almost straight`;
+    if (n < 55) return `Knee ${n}° · soft bend`;
+    if (n < 95) return `Knee ${n}° · working bend`;
+    return `Knee ${n}° · deep`;
+  }
+  if (angle.at === "hip") {
+    if (n < 30) return `Hip ${n}° · standing tall`;
+    if (n < 70) return `Hip ${n}° · hinging`;
+    return `Hip ${n}° · folded`;
+  }
+  if (angle.at === "shoulder") {
+    if (n < 25) return `Shoulder ${n}° · arm at the side`;
+    if (n < 70) return `Shoulder ${n}° · arm rising`;
+    return `Shoulder ${n}° · arm out`;
+  }
+  if (n < 20) return `Elbow ${n}° · nearly straight`;
+  if (n < 70) return `Elbow ${n}° · soft bend`;
+  return `Elbow ${n}° · bent`;
+}
+
 function arcValue(pose: Pose): { label: string; value: number; at: "knee" | "hip" | "elbow" | "shoulder" } {
   if (pose.arc === "knee") return { label: "knee", value: Math.round(pose.kneeL), at: "knee" };
   if (pose.arc === "hip") {
@@ -222,19 +246,11 @@ function Figure({
           <circle key={name} cx={point.x} cy={point.y} r="4.5" fill="#F4F7FB" />
         ))}
         <circle cx={anchor.x} cy={anchor.y} r="11" fill="none" stroke="#00D4FF" strokeWidth="2" />
-        <text
-          x="16"
-          y="26"
-          fill="#00D4FF"
-          fontSize="14"
-          fontFamily="Outfit, system-ui, sans-serif"
-        >
-          {angle.label} {angle.value}°
-        </text>
         <Gear pose={pose} points={points} behind={false} />
       </svg>
-      <figcaption className="mt-1 text-center text-[11px] tracking-[0.16em] text-steel uppercase">
-        {caption}
+      <figcaption className="mt-1 text-center text-xs leading-5 text-steel">
+        <span className="block text-foreground">{caption}</span>
+        <span className="mt-0.5 block">{jointReading(pose)}</span>
       </figcaption>
     </figure>
   );
@@ -445,20 +461,35 @@ export function PoseDiagram({
   start,
   end,
   muscles,
+  startLabel,
+  endLabel,
+  motion,
 }: {
   start: Pose;
   end: Pose;
   muscles: Muscle[];
+  startLabel: string;
+  endLabel: string;
+  motion: string;
 }) {
   const labels = muscles.map((muscle) => MUSCLE_LABEL[muscle]);
+  const from = arcValue(start);
+  const to = arcValue(end);
+  const delta = to.value - from.value;
+  const joint = from.label.charAt(0).toUpperCase() + from.label.slice(1);
+  const travel =
+    Math.abs(delta) < 8
+      ? `${joint} stays near ${to.value}°`
+      : `${joint} moves from ${from.value}° to ${to.value}°`;
   return (
     <div>
+      <p className="mb-2 text-sm leading-6">{motion}</p>
       <div className="grid grid-cols-2 gap-2">
-        <Figure pose={{ ...start, muscles }} muscles={muscles} caption="Start" />
-        <Figure pose={{ ...end, muscles }} muscles={muscles} caption="Finish" />
+        <Figure pose={{ ...start, muscles }} muscles={muscles} caption={startLabel} />
+        <Figure pose={{ ...end, muscles }} muscles={muscles} caption={endLabel} />
       </div>
-      <p className="mt-2 text-center text-xs text-steel">
-        Cyan marks {labels.join(" · ") || "the working muscles"}. The ring is the joint angle.
+      <p className="mt-2 text-center text-xs leading-5 text-steel">
+        {travel}. Cyan marks {labels.join(" · ") || "the working muscles"}. The ring sits on that joint.
       </p>
     </div>
   );

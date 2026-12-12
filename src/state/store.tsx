@@ -239,6 +239,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               ...blankSet(),
               id: uid("set"),
               weight: previous?.weight ?? null,
+              reps: previous?.reps ?? null,
+              rir: previous?.rir ?? 2,
             }));
             return {
               exerciseId,
@@ -341,7 +343,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ...session,
             exercises: mapBlock(session.exercises, exerciseId, (exercise) => ({
               ...exercise,
-              sets: [...exercise.sets, { ...blankSet(), id: uid("set") }],
+              sets: [
+                ...exercise.sets,
+                {
+                  ...blankSet(),
+                  id: uid("set"),
+                  weight: exercise.sets.at(-1)?.weight ?? null,
+                  reps: exercise.sets.at(-1)?.reps ?? null,
+                  rir: exercise.sets.at(-1)?.rir ?? 2,
+                },
+              ],
             })),
           })),
         ),

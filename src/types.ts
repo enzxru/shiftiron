@@ -49,6 +49,9 @@ export type Diagram = {
   name: string;
   start: Pose;
   end: Pose;
+  startLabel: string;
+  endLabel: string;
+  motion: string;
 };
 
 export type LoadType = "weight" | "bodyweight";
