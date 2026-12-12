@@ -25,11 +25,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shiftiron.app.domain.ShiftMode
 import com.shiftiron.app.domain.formatShortDate
 import com.shiftiron.app.domain.normalizeShift
+import com.shiftiron.app.domain.shiftLabel
 import com.shiftiron.app.model.Program
 import com.shiftiron.app.ui.theme.ShiftColors
 import java.time.Instant
@@ -155,6 +157,22 @@ private fun DayChoice(
         Button(onClick = onClick, enabled = enabled, modifier = modifier, content = { label() })
     } else {
         OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier, content = { label() })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ShiftSheet(
+    current: String,
+    detail: String,
+    onShift: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DetailSheet(onDismiss = onDismiss) {
+        Text("Shift", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Text(detail, color = ShiftColors.Muted)
+        Text(shiftLabel(current), color = ShiftColors.Steel)
+        SessionShiftChoices(current, onShift)
     }
 }
 
