@@ -175,6 +175,11 @@ data class FuelUpdateEntity(
     val stepsToday: Int,
     val updatedAtEpoch: Long,
     val source: String,
+    @ColumnInfo(defaultValue = "0") val receivedAtEpoch: Long = 0,
+    @ColumnInfo(defaultValue = "0") val receivedCalories: Int = 0,
+    @ColumnInfo(defaultValue = "0") val receivedProtein: Int = 0,
+    @ColumnInfo(defaultValue = "0") val receivedCarbs: Int = 0,
+    @ColumnInfo(defaultValue = "0") val receivedFat: Int = 0,
 )
 
 fun FuelDay.toEntity() = FuelUpdateEntity(
@@ -188,6 +193,11 @@ fun FuelDay.toEntity() = FuelUpdateEntity(
     stepsToday = stepsToday,
     updatedAtEpoch = updatedAtEpoch,
     source = source,
+    receivedAtEpoch = receivedAtEpoch,
+    receivedCalories = receivedCalories,
+    receivedProtein = receivedProtein,
+    receivedCarbs = receivedCarbs,
+    receivedFat = receivedFat,
 )
 
 fun FuelUpdateEntity.toModel() = FuelDay(
@@ -201,6 +211,11 @@ fun FuelUpdateEntity.toModel() = FuelDay(
     stepsToday = stepsToday,
     updatedAtEpoch = updatedAtEpoch,
     source = source,
+    receivedAtEpoch = receivedAtEpoch,
+    receivedCalories = receivedCalories,
+    receivedProtein = receivedProtein,
+    receivedCarbs = receivedCarbs,
+    receivedFat = receivedFat,
 )
 
 fun SettingsEntity.toModel() = Settings(

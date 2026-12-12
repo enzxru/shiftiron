@@ -180,6 +180,19 @@ fun IntensitySheet(fuel: FuelDay?, shift: String, onDismiss: () -> Unit) {
     }
 }
 
+@Composable
+private fun MealReceipt(today: FuelDay?) {
+    if (today == null || today.receivedAtEpoch <= 0L) {
+        Text("No meal received yet", color = ShiftColors.Muted)
+        return
+    }
+    Text("Last meal from ShiftFuel", fontWeight = FontWeight.SemiBold)
+    Text(
+        "${formatEpoch(today.receivedAtEpoch)} · ${formatCount(today.receivedCalories)} kcal · ${today.receivedProtein} g protein · ${today.receivedCarbs} g carbs · ${today.receivedFat} g fat",
+        color = ShiftColors.Steel,
+    )
+}
+
 fun fuelButtonLabel(today: FuelDay?): String {
     if (today == null) return "Fuel"
     return "Fuel · ${formatCount(today.caloriesConsumed)} kcal"
@@ -193,6 +206,7 @@ fun FuelSheet(today: FuelDay?, onSave: (FuelDay) -> Unit, onDismiss: () -> Unit)
     var editing by remember(today?.date, today?.updatedAtEpoch, today?.source) { mutableStateOf(false) }
     DetailSheet(onDismiss = onDismiss) {
         Text("Fuel", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        MealReceipt(today)
         Row {
             Text(
                 "SHIFTFUEL",

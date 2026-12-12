@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SettingsEntity::class,
         FuelUpdateEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class ShiftIronDatabase : RoomDatabase() {
@@ -56,13 +56,23 @@ abstract class ShiftIronDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `fuel_updates` ADD COLUMN `receivedAtEpoch` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `fuel_updates` ADD COLUMN `receivedCalories` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `fuel_updates` ADD COLUMN `receivedProtein` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `fuel_updates` ADD COLUMN `receivedCarbs` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `fuel_updates` ADD COLUMN `receivedFat` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun get(context: Context): ShiftIronDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     ShiftIronDatabase::class.java,
                     "shiftiron.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
             }
         }
     }

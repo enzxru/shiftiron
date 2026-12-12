@@ -102,6 +102,11 @@ data class FuelDay(
     val stepsToday: Int,
     val updatedAtEpoch: Long,
     val source: String,
+    val receivedAtEpoch: Long = 0,
+    val receivedCalories: Int = 0,
+    val receivedProtein: Int = 0,
+    val receivedCarbs: Int = 0,
+    val receivedFat: Int = 0,
 ) {
     val fromShiftFuel: Boolean get() = source == SOURCE_BROADCAST
 
