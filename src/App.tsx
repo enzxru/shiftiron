@@ -68,8 +68,8 @@ function Shell() {
       <main className="px-4 pb-28">
         {route.screen === "today" ? (
           <TodayScreen
-            onStart={() => {
-              const id = store.startSession();
+            onStart={(date, dayId) => {
+              const id = store.startSession(date, dayId);
               if (id) setRoute({ screen: "workout" });
             }}
             onPlans={() => setRoute({ screen: "programs" })}

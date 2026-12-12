@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
-import { formatShortDate } from "@/lib/dates.ts";
+import { formatShortDate, todayISO } from "@/lib/dates.ts";
 import { formatSetLoad, sessionVolume, trimNumber } from "@/lib/training.ts";
 import { useStore } from "@/state/store.tsx";
 import { shiftLabel } from "@/lib/training.ts";
@@ -12,7 +12,7 @@ export function HistoryScreen() {
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const sessions = store.sessions
     .slice()
-    .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    .sort((a, b) => b.date.localeCompare(a.date) || b.startedAt.localeCompare(a.startedAt));
 
   return (
     <div className="flex flex-col gap-4 pt-2">
@@ -53,6 +53,20 @@ export function HistoryScreen() {
               </button>
               {open ? (
                 <div className="mt-3 space-y-3">
+                  <label className="flex items-center justify-between gap-3 text-sm" htmlFor={`date-${session.id}`}>
+                    Session date
+                    <input
+                      id={`date-${session.id}`}
+                      type="date"
+                      max={todayISO()}
+                      value={session.date}
+                      onChange={(event) => {
+                        if (event.target.value) store.setSessionDate(session.id, event.target.value);
+                      }}
+                      className="nums h-11 rounded-xl border border-input bg-obsidian px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                      style={{ colorScheme: "dark" }}
+                    />
+                  </label>
                   {session.exercises.map((exercise) => {
                     const done = exercise.sets.filter((set) => set.completed);
                     return (

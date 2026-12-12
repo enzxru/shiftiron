@@ -3,7 +3,7 @@ import { ExerciseSheet } from "@/components/ExerciseSheet.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
 import { alertRestDone } from "@/lib/audio.ts";
-import { formatMinutes, formatShortDate } from "@/lib/dates.ts";
+import { formatMinutes, formatShortDate, todayISO } from "@/lib/dates.ts";
 import { formatSetLoad, previousTopSet, trimNumber } from "@/lib/training.ts";
 import { useStore } from "@/state/store.tsx";
 import type { Exercise, Session, SetLog } from "@/types.ts";
@@ -44,6 +44,20 @@ export function WorkoutScreen({ onDone }: { onDone: () => void }) {
           {session.programName} · {doneSets}/{totalSets} sets
         </p>
         <h1 className="text-2xl font-semibold">{session.dayName}</h1>
+        <label className="mt-2 flex items-center justify-between gap-3 text-sm text-muted-foreground" htmlFor="workout-date">
+          Session date
+          <input
+            id="workout-date"
+            type="date"
+            max={todayISO()}
+            value={session.date}
+            onChange={(event) => {
+              if (event.target.value) store.setSessionDate(session.id, event.target.value);
+            }}
+            className="nums h-11 rounded-xl border border-input bg-obsidian px-3 text-base text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            style={{ colorScheme: "dark" }}
+          />
+        </label>
         <p className="text-sm text-muted-foreground">Leave 1–2 RIR. Fat hard stop 85 g after you eat.</p>
       </header>
       <RestBanner />

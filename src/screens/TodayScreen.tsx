@@ -11,18 +11,22 @@ export function TodayScreen({
   onStart,
   onPlans,
 }: {
-  onStart: () => void;
+  onStart: (date: string, dayId: string) => void;
   onPlans: () => void;
 }) {
   const store = useStore();
   const [now, setNow] = useState(() => new Date());
+  const [sessionDate, setSessionDate] = useState(() => todayISO());
+  const [dayId, setDayId] = useState<string | null>(null);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
 
-  const day = store.nextDay;
   const program = store.activeProgram;
+  const queued = store.nextDay;
+  const day = program?.days.find((item) => item.id === dayId) ?? queued;
+  const loggingPast = sessionDate < todayISO();
   const patrolWarn =
     store.settings.shiftLoad === "patrol" &&
     Boolean(day?.lowerBodyHeavy) &&
@@ -65,7 +69,9 @@ export function TodayScreen({
       </div>
 
       <section className="rounded-2xl border border-border bg-card p-4">
-        <p className="text-[11px] tracking-[0.18em] text-steel uppercase">Up next</p>
+        <p className="text-[11px] tracking-[0.18em] text-steel uppercase">
+          {loggingPast || (day && queued && day.id !== queued.id) ? "Logging" : "Up next"}
+        </p>
         {program && day ? (
           <>
             <h2 className="mt-1 text-2xl font-semibold">{day.name}</h2>
@@ -118,13 +124,60 @@ export function TodayScreen({
 
         <div className="mt-4 flex flex-col gap-2">
           {store.activeSession ? (
-            <Button type="button" size="touch" onClick={onStart}>
+            <Button type="button" size="touch" onClick={() => onStart(sessionDate, day?.id ?? "")}>
               Resume {store.activeSession.dayName}
             </Button>
           ) : (
-            <Button type="button" size="touch" disabled={!day || day.exerciseIds.length === 0} onClick={onStart}>
-              Start session
-            </Button>
+            <>
+              <label className="text-xs tracking-wide text-muted-foreground uppercase" htmlFor="session-date">
+                Session date
+              </label>
+              <input
+                id="session-date"
+                type="date"
+                max={todayISO()}
+                value={sessionDate}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (next) setSessionDate(next);
+                }}
+                className="nums h-12 rounded-xl border border-input bg-obsidian px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                style={{ colorScheme: "dark" }}
+              />
+              {program && program.days.length > 1 ? (
+                <>
+                  <label className="text-xs tracking-wide text-muted-foreground uppercase" htmlFor="session-day">
+                    Plan day
+                  </label>
+                  <select
+                    id="session-day"
+                    value={day?.id ?? ""}
+                    onChange={(event) => setDayId(event.target.value)}
+                    className="h-12 rounded-xl border border-input bg-obsidian px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    {program.days.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                        {item.id === queued?.id ? " · up next" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              ) : null}
+              <p className="text-sm text-muted-foreground">
+                {loggingPast
+                  ? "This logs the day on the date you picked. The set buttons stay the same."
+                  : "Leave the date on today, or move it back to fill in a day you missed."}
+              </p>
+              <Button
+                type="button"
+                size="touch"
+                disabled={!day || day.exerciseIds.length === 0 || sessionDate > todayISO()}
+                onClick={() => day && onStart(sessionDate, day.id)}
+              >
+                {loggingPast ? "Log this day" : "Start session"}
+              </Button>
+            </>
           )}
           {!patrolWarn && day?.lowerBodyHeavy ? (
             <Button type="button" variant="outline" className="h-12" onClick={store.deferHeavyDay}>

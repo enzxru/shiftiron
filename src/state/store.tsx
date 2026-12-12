@@ -15,7 +15,7 @@ import {
   type Snapshot,
 } from "@/db/db.ts";
 import { parseBackup, serializeBackup } from "@/lib/backup.ts";
-import { todayISO } from "@/lib/dates.ts";
+import { isLogDate, todayISO } from "@/lib/dates.ts";
 import { uid } from "@/lib/ids.ts";
 import { moveItem } from "@/lib/move.ts";
 import {
@@ -53,7 +53,8 @@ type StoreValue = {
   setShiftLoad: (load: ShiftLoad) => void;
   dismissPatrol: () => void;
   deferHeavyDay: () => void;
-  startSession: () => string | null;
+  startSession: (date?: string, dayId?: string) => string | null;
+  setSessionDate: (id: string, date: string) => void;
   discardSession: (id: string) => void;
   completeSession: (id: string) => void;
   updateExerciseNote: (sessionId: string, exerciseId: string, note: string) => void;
@@ -208,13 +209,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             days: deferHeavy(item.days, item.nextDayIndex),
           }));
         }),
-      startSession: () => {
+      startSession: (date, dayId) => {
         const current = snapRef.current;
         if (!current) return null;
         const program = current.programs.find(
           (item) => item.id === current.settings.activeProgramId,
         );
-        const day = dayAt(program ?? null);
+        const queued = dayAt(program ?? null);
+        const day = program?.days.find((item) => item.id === dayId) ?? queued;
+        const sessionDate = date && isLogDate(date) ? date : todayISO();
         if (!program || !day || day.exerciseIds.length === 0) return null;
         const existing = current.sessions.find(
           (session) =>
@@ -227,14 +230,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           programName: program.name,
           dayId: day.id,
           dayName: day.name,
-          date: todayISO(),
+          date: sessionDate,
           shiftLoad: current.settings.shiftLoad,
-          startedAt: new Date().toISOString(),
+          startedAt:
+            sessionDate === todayISO()
+              ? new Date().toISOString()
+              : new Date(
+                  Number(sessionDate.slice(0, 4)),
+                  Number(sessionDate.slice(5, 7)) - 1,
+                  Number(sessionDate.slice(8, 10)),
+                  23,
+                  0,
+                  0,
+                ).toISOString(),
           finishedAt: null,
           completed: false,
           exercises: day.exerciseIds.map((exerciseId) => {
             const exercise = current.exercises.find((item) => item.id === exerciseId);
-            const previous = previousTopSet(current.sessions, exerciseId);
+            const previous = previousTopSet(current.sessions, exerciseId, undefined, sessionDate);
             const sets = Array.from({ length: exercise?.defaultSets ?? 3 }, () => ({
               ...blankSet(),
               id: uid("set"),
@@ -280,6 +293,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             sessions: current.sessions.map((item) => (item.id === id ? finished : item)),
             programs: current.programs.map((program) => {
               if (program.id !== session.programId || program.days.length === 0) return program;
+              const queued = dayAt(program);
+              if (!queued || queued.id !== session.dayId) return program;
               return {
                 ...program,
                 nextDayIndex: (program.nextDayIndex + 1) % program.days.length,
@@ -291,6 +306,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 : current.settings,
           };
         }),
+      setSessionDate: (id, date) => {
+        if (!isLogDate(date)) return;
+        commit((current) =>
+          patchSession(current, id, (session) => ({
+            ...session,
+            date,
+          })),
+        );
+      },
       updateExerciseNote: (sessionId, exerciseId, note) =>
         commit((current) =>
           patchSession(current, sessionId, (session) => ({

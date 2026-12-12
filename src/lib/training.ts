@@ -41,11 +41,23 @@ export function previousTopSet(
   sessions: Session[],
   exerciseId: string,
   excludeSessionId?: string,
+  onOrBefore?: string,
 ): PreviousSet | null {
+  const excluded = excludeSessionId
+    ? sessions.find((session) => session.id === excludeSessionId)
+    : undefined;
+  const cutoff = onOrBefore ?? excluded?.date;
   const ordered = sessions
     .filter((session) => session.completed && session.id !== excludeSessionId)
+    .filter((session) => {
+      if (!cutoff) return true;
+      if (session.date < cutoff) return true;
+      if (session.date > cutoff) return false;
+      if (!excluded) return true;
+      return session.startedAt < excluded.startedAt;
+    })
     .slice()
-    .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    .sort((a, b) => b.date.localeCompare(a.date) || b.startedAt.localeCompare(a.startedAt));
   for (const session of ordered) {
     const block = session.exercises.find(
       (exercise) => exercise.exerciseId === exerciseId,
