@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.room.withTransaction
 import com.shiftiron.app.domain.blankSet
 import com.shiftiron.app.domain.dayAt
+import com.shiftiron.app.domain.ShiftSource
+import com.shiftiron.app.domain.inferShift
 import com.shiftiron.app.domain.intensityGuidance
+import com.shiftiron.app.domain.parseShiftType
 import com.shiftiron.app.domain.mapBlock
 import com.shiftiron.app.domain.nowIso
 import com.shiftiron.app.domain.previousTopSet
@@ -44,6 +47,34 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
 
     suspend fun saveFuel(day: FuelDay) {
         db.fuel().upsert(day.toEntity())
+    }
+
+    suspend fun applyBroadcastShift(date: String, steps: Int, explicit: String?) {
+        if (date != todayIso()) return
+        val chosen = parseShiftType(explicit)
+        edit { current ->
+            if (chosen == null && current.settings.shiftSource == ShiftSource.MANUAL) return@edit current
+            current.copy(
+                settings = current.settings.copy(
+                    shiftLoad = chosen ?: inferShift(steps),
+                    shiftSource = if (chosen == null) ShiftSource.INFERRED else ShiftSource.BROADCAST,
+                ),
+            )
+        }
+    }
+
+    suspend fun inferShiftFromSteps(steps: Int) {
+        edit { current ->
+            if (current.settings.shiftSource == ShiftSource.MANUAL || current.settings.shiftSource == ShiftSource.BROADCAST) {
+                return@edit current
+            }
+            current.copy(
+                settings = current.settings.copy(
+                    shiftLoad = inferShift(steps),
+                    shiftSource = ShiftSource.INFERRED,
+                ),
+            )
+        }
     }
 
     suspend fun ensureSeeded() {
@@ -109,8 +140,9 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
 
     suspend fun startSession(): String? {
         var created: String? = null
-        val trimAccessory = db.fuel().forDate(todayIso())?.toModel()?.let(::intensityGuidance)?.trimAccessory == true
+        val fuelToday = db.fuel().forDate(todayIso())?.toModel()
         edit { current ->
+            val trimAccessory = intensityGuidance(fuelToday, current.settings.shiftLoad).trimAccessory
             val existing = current.sessions.find {
                 it.id == current.settings.activeSessionId && !it.completed
             }

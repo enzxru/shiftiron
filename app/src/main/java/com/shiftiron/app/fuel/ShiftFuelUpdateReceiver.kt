@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.shiftiron.app.data.Repository
 import com.shiftiron.app.data.ShiftIronDatabase
+import com.shiftiron.app.domain.parseShiftType
 import com.shiftiron.app.domain.todayIso
 import com.shiftiron.app.model.FuelDay
 import com.shiftiron.app.model.FuelTargets
@@ -13,6 +14,8 @@ import kotlinx.coroutines.runBlocking
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.concurrent.thread
+
+data class FuelBroadcast(val day: FuelDay, val explicitShift: String?)
 
 class ShiftFuelUpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -23,7 +26,9 @@ class ShiftFuelUpdateReceiver : BroadcastReceiver() {
         thread(name = "shiftfuel-update", isDaemon = true) {
             try {
                 runBlocking(Dispatchers.IO) {
-                    Repository(app, ShiftIronDatabase.get(app)).saveFuel(update)
+                    val repo = Repository(app, ShiftIronDatabase.get(app))
+                    repo.saveFuel(update.day)
+                    repo.applyBroadcastShift(update.day.date, update.day.stepsToday, update.explicitShift)
                 }
             } finally {
                 pending.finish()
@@ -44,15 +49,16 @@ class ShiftFuelUpdateReceiver : BroadcastReceiver() {
             "fat_hard_cap_g",
             "steps_today",
             "updated_at_epoch",
+            "shift_type",
         )
 
-        fun fromIntent(intent: Intent): FuelDay? {
+        fun fromIntent(intent: Intent): FuelBroadcast? {
             if (extras.none { intent.hasExtra(it) }) return null
             val epoch = normalizeEpoch(intent.epoch("updated_at_epoch"))
             val date = normalizeDate(intent.getStringExtra("date"))
                 ?: dateFromEpoch(epoch)
                 ?: todayIso()
-            return FuelDay(
+            val day = FuelDay(
                 date = date,
                 caloriesConsumed = intent.whole("calories_consumed"),
                 calorieCeiling = intent.optionalWhole("calorie_ceiling") ?: FuelTargets.KCAL,
@@ -64,6 +70,7 @@ class ShiftFuelUpdateReceiver : BroadcastReceiver() {
                 updatedAtEpoch = epoch,
                 source = FuelDay.SOURCE_BROADCAST,
             )
+            return FuelBroadcast(day, parseShiftType(intent.getStringExtra("shift_type")))
         }
 
         private fun normalizeDate(raw: String?): String? {

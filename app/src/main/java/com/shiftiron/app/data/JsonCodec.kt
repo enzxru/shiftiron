@@ -198,7 +198,7 @@ object JsonCodec {
             dayId = text(record, "dayId"),
             dayName = text(record, "dayName", "Day"),
             date = text(record, "date", "1970-01-01").take(10),
-            shiftLoad = if (record.optString("shiftLoad") == "patrol") "patrol" else "tour",
+            shiftLoad = com.shiftiron.app.domain.normalizeShift(record.optString("shiftLoad")),
             startedAt = text(record, "startedAt"),
             finishedAt = if (finished == null || finished == JSONObject.NULL) null else finished.toString().take(40),
             completed = record.optBoolean("completed", false),
@@ -214,7 +214,8 @@ object JsonCodec {
         val clock = if (Regex("^\\d{2}:\\d{2}$").matches(time)) time else "22:15"
         return Settings(
             activeProgramId = source.optString("activeProgramId").takeIf { it.isNotBlank() },
-            shiftLoad = if (source.optString("shiftLoad") == "patrol") "patrol" else "tour",
+            shiftLoad = com.shiftiron.app.domain.normalizeShift(source.optString("shiftLoad")),
+            shiftSource = text(source, "shiftSource").take(20),
             reminderEnabled = source.optBoolean("reminderEnabled", false),
             reminderTime = clock,
             restSeconds = integer(source.opt("restSeconds"), 90, 15, 600),
@@ -300,6 +301,7 @@ object JsonCodec {
         return JSONObject()
             .put("activeProgramId", settings.activeProgramId ?: JSONObject.NULL)
             .put("shiftLoad", settings.shiftLoad)
+            .put("shiftSource", settings.shiftSource)
             .put("reminderEnabled", settings.reminderEnabled)
             .put("reminderTime", settings.reminderTime)
             .put("restSeconds", settings.restSeconds)

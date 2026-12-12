@@ -1,5 +1,6 @@
 package com.shiftiron.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.shiftiron.app.model.Exercise
@@ -59,6 +60,7 @@ data class SettingsEntity(
     @PrimaryKey val id: Int = 1,
     val activeProgramId: String?,
     val shiftLoad: String,
+    @ColumnInfo(defaultValue = "''") val shiftSource: String = "",
     val reminderEnabled: Boolean,
     val reminderTime: String,
     val restSeconds: Int,
@@ -152,6 +154,7 @@ fun SessionEntity.toModel() = Session(
 fun Settings.toEntity() = SettingsEntity(
     activeProgramId = activeProgramId,
     shiftLoad = shiftLoad,
+    shiftSource = shiftSource,
     reminderEnabled = reminderEnabled,
     reminderTime = reminderTime,
     restSeconds = restSeconds,
@@ -202,7 +205,8 @@ fun FuelUpdateEntity.toModel() = FuelDay(
 
 fun SettingsEntity.toModel() = Settings(
     activeProgramId = activeProgramId,
-    shiftLoad = shiftLoad,
+    shiftLoad = com.shiftiron.app.domain.normalizeShift(shiftLoad),
+    shiftSource = shiftSource,
     reminderEnabled = reminderEnabled,
     reminderTime = reminderTime,
     restSeconds = restSeconds,

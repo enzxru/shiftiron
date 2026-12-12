@@ -192,6 +192,7 @@ object Notifier {
 private fun settingsRow(settings: com.shiftiron.app.model.Settings) = com.shiftiron.app.data.SettingsEntity(
     activeProgramId = settings.activeProgramId,
     shiftLoad = settings.shiftLoad,
+    shiftSource = settings.shiftSource,
     reminderEnabled = settings.reminderEnabled,
     reminderTime = settings.reminderTime,
     restSeconds = settings.restSeconds,

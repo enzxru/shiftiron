@@ -35,6 +35,7 @@ import com.shiftiron.app.domain.formatSetLoad
 import com.shiftiron.app.domain.formatShortDate
 import com.shiftiron.app.domain.previousTopSet
 import com.shiftiron.app.domain.restSecondsFor
+import com.shiftiron.app.domain.warmupNote
 import com.shiftiron.app.domain.trimNumber
 import com.shiftiron.app.model.SetLog
 import com.shiftiron.app.ui.theme.ShiftColors
@@ -90,7 +91,7 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
         )
         Text(session.dayName, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
         Text("Leave 1–2 RIR. Fat hard stop 85 g after you eat.", color = ShiftColors.Muted)
-        IntensityBanner(state.fuelToday)
+        IntensityBanner(state.fuelToday, state.settings.shiftLoad)
         if (remaining > 0) {
             SectionCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -119,6 +120,8 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(template?.name ?: block.name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                             Text(previousText, color = ShiftColors.Steel)
+                            val warmup = warmupNote(state.settings.shiftLoad, template?.name ?: block.name, template?.equipment.orEmpty())
+                            if (warmup != null) Text(warmup, color = ShiftColors.Warn, fontSize = 13.sp)
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
@@ -142,6 +145,7 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
                             template?.equipment ?: "",
                             template?.restSeconds ?: state.settings.restSeconds,
                             state.fuelToday,
+                            state.settings.shiftLoad,
                         )
                         Text(
                             template?.let { "${it.repRange} · rest ${rest}s" } ?: "Custom · rest ${rest}s",

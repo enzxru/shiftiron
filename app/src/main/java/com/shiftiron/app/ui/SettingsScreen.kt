@@ -148,6 +148,6 @@ fun SettingsScreen(state: AppState, vm: ShiftIronViewModel) {
                 }
             }
         }
-        ShiftFuelCard(state.fuelToday) { vm.saveFuel(it) }
+        ShiftFuelCard(state.fuelToday, state.settings.shiftLoad, { vm.saveFuel(it) }) { vm.setShiftLoad(it) }
     }
 }

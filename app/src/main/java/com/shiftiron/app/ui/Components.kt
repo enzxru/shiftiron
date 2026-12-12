@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -33,7 +34,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shiftiron.app.domain.Intensity
+import com.shiftiron.app.domain.ShiftMode
 import com.shiftiron.app.domain.intensityGuidance
+import com.shiftiron.app.domain.normalizeShift
+import com.shiftiron.app.domain.shiftLabel
 import com.shiftiron.app.domain.todayIso
 import com.shiftiron.app.model.FuelDay
 import com.shiftiron.app.model.FuelTargets
@@ -134,13 +138,12 @@ fun SectionCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
 }
 
 @Composable
-fun IntensityBanner(fuel: FuelDay?) {
-    val guidance = fuel?.let(::intensityGuidance)
-    val accent = when (guidance?.intensity) {
+fun IntensityBanner(fuel: FuelDay?, shift: String) {
+    val guidance = intensityGuidance(fuel, shift)
+    val accent = when (guidance.intensity) {
         Intensity.Push -> ShiftColors.Cyan
         Intensity.Controlled -> ShiftColors.Steel
         Intensity.Gi -> ShiftColors.Warn
-        null -> ShiftColors.Steel
     }
     SectionCard {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -151,28 +154,37 @@ fun IntensityBanner(fuel: FuelDay?) {
                 letterSpacing = 1.1.sp,
                 fontWeight = FontWeight.SemiBold,
             )
-            if (guidance == null) {
-                Text("Waiting on today's numbers", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(guidance.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = accent)
+            Text(guidance.body, color = ShiftColors.Ink)
+            if (fuel == null) {
                 Text(
-                    "No ShiftFuel update has arrived today. Enter calories, macros, and steps on the card. Until then, keep working sets at 1–2 RIR.",
+                    "No ShiftFuel update today. The shift profile still applies. Enter macros when you have them.",
                     color = ShiftColors.Muted,
                 )
-            } else {
-                Text(guidance.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = accent)
-                Text(guidance.body, color = ShiftColors.Ink)
             }
         }
     }
 }
 
 @Composable
-fun ShiftFuelCard(today: FuelDay?, onSave: (FuelDay) -> Unit) {
+fun ShiftFuelCard(today: FuelDay?, shift: String, onSave: (FuelDay) -> Unit, onShift: (String) -> Unit) {
     val ceiling = today?.calorieCeiling?.takeIf { it > 0 } ?: FuelTargets.KCAL
     val cap = today?.fatHardCapG?.takeIf { it > 0 } ?: FuelTargets.FAT_GUARDRAIL
-    var editing by remember(today?.date, today?.updatedAtEpoch, today?.source) { mutableStateOf(today == null) }
+    var editing by remember(today?.date, today?.updatedAtEpoch, today?.source) { mutableStateOf(false) }
+    val selected = normalizeShift(shift)
     SectionCard {
         Column(Modifier.padding(16.dp)) {
-            Row {
+            Text("READINESS", color = ShiftColors.Steel, fontSize = 11.sp, letterSpacing = 1.1.sp, fontWeight = FontWeight.SemiBold)
+            Text(shiftLabel(selected), color = ShiftColors.Muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShiftChip("Day Off", ShiftMode.DAY_OFF, selected, Modifier.weight(1f), onShift)
+                ShiftChip("Control Center", ShiftMode.CONTROL_CENTER, selected, Modifier.weight(1f), onShift)
+            }
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShiftChip("5k Tour", ShiftMode.INTERIOR_TOUR, selected, Modifier.weight(1f), onShift)
+                ShiftChip("10k Patrol", ShiftMode.VEHICLE_PATROL, selected, Modifier.weight(1f), onShift)
+            }
+            Row(Modifier.padding(top = 16.dp)) {
                 Text(
                     "SHIFTFUEL",
                     color = ShiftColors.Steel,
@@ -232,9 +244,9 @@ fun ShiftFuelCard(today: FuelDay?, onSave: (FuelDay) -> Unit) {
                 color = ShiftColors.Muted,
                 modifier = Modifier.padding(top = 6.dp),
             )
-            if (today != null && !editing) {
+            if (!editing) {
                 TouchButton(
-                    if (today.fromShiftFuel) "Override today's numbers" else "Edit today's numbers",
+                    if (today == null) "Enter today's numbers" else if (today.fromShiftFuel) "Override today's numbers" else "Edit today's numbers",
                     outline = true,
                     modifier = Modifier.padding(top = 12.dp),
                 ) { editing = true }
@@ -283,6 +295,16 @@ private fun FuelEditor(today: FuelDay?, ceiling: Int, cap: Int, onSave: (FuelDay
             }
         }
     }
+}
+
+@Composable
+private fun ShiftChip(label: String, value: String, selected: String, modifier: Modifier, onShift: (String) -> Unit) {
+    FilterChip(
+        selected = selected == value,
+        onClick = { onShift(value) },
+        label = { Text(label, maxLines = 1) },
+        modifier = modifier.heightIn(min = 48.dp),
+    )
 }
 
 @Composable

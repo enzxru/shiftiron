@@ -18,6 +18,8 @@ import com.shiftiron.app.domain.mapBlock
 import com.shiftiron.app.domain.moveItem
 import com.shiftiron.app.domain.nowIso
 import com.shiftiron.app.domain.swapItem
+import com.shiftiron.app.domain.ShiftSource
+import com.shiftiron.app.domain.normalizeShift
 import com.shiftiron.app.domain.todayIso
 import com.shiftiron.app.domain.uid
 import com.shiftiron.app.model.Exercise
@@ -113,21 +115,28 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveFuel(day: FuelDay) {
         viewModelScope.launch(Dispatchers.IO) {
-            repo.saveFuel(
-                day.copy(
-                    date = todayIso(),
-                    calorieCeiling = day.calorieCeiling.takeIf { it > 0 } ?: FuelTargets.KCAL,
-                    fatHardCapG = day.fatHardCapG.takeIf { it > 0 } ?: FuelTargets.FAT_GUARDRAIL,
-                    updatedAtEpoch = System.currentTimeMillis(),
-                    source = FuelDay.SOURCE_MANUAL,
-                ),
+            val saved = day.copy(
+                date = todayIso(),
+                calorieCeiling = day.calorieCeiling.takeIf { it > 0 } ?: FuelTargets.KCAL,
+                fatHardCapG = day.fatHardCapG.takeIf { it > 0 } ?: FuelTargets.FAT_GUARDRAIL,
+                updatedAtEpoch = System.currentTimeMillis(),
+                source = FuelDay.SOURCE_MANUAL,
             )
+            repo.saveFuel(saved)
+            if (repo.read().settings.shiftSource != ShiftSource.MANUAL && repo.read().settings.shiftSource != ShiftSource.BROADCAST) {
+                repo.inferShiftFromSteps(saved.stepsToday)
+            }
             message.value = "Today's fuel is saved on this phone."
         }
     }
 
     fun setShiftLoad(load: String) = mutate { current ->
-        current.copy(settings = current.settings.copy(shiftLoad = load))
+        current.copy(
+            settings = current.settings.copy(
+                shiftLoad = normalizeShift(load),
+                shiftSource = ShiftSource.MANUAL,
+            ),
+        )
     }
 
     fun dismissPatrol() = mutate { current ->

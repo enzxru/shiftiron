@@ -157,8 +157,46 @@ fun blankSet(id: String = uid("set"), weight: Double? = null): SetLog {
     return SetLog(id = id, weight = weight, reps = null, rir = null, note = "", completed = false)
 }
 
-fun shiftLabel(load: String): String {
-    return if (load == "patrol") "Patrol · ~10,000 steps" else "Tour · ~5,000 steps"
+object ShiftMode {
+    const val DAY_OFF = "DAY_OFF"
+    const val CONTROL_CENTER = "CONTROL_CENTER"
+    const val INTERIOR_TOUR = "INTERIOR_TOUR"
+    const val VEHICLE_PATROL = "VEHICLE_PATROL"
+}
+
+object ShiftSource {
+    const val MANUAL = "manual"
+    const val BROADCAST = "broadcast"
+    const val INFERRED = "inferred"
+}
+
+fun normalizeShift(raw: String?): String = when (raw?.trim()?.uppercase()) {
+    ShiftMode.DAY_OFF -> ShiftMode.DAY_OFF
+    ShiftMode.CONTROL_CENTER -> ShiftMode.CONTROL_CENTER
+    ShiftMode.VEHICLE_PATROL, "PATROL" -> ShiftMode.VEHICLE_PATROL
+    ShiftMode.INTERIOR_TOUR, "TOUR" -> ShiftMode.INTERIOR_TOUR
+    else -> ShiftMode.INTERIOR_TOUR
+}
+
+fun parseShiftType(raw: String?): String? = when (raw?.trim()?.uppercase()) {
+    ShiftMode.DAY_OFF -> ShiftMode.DAY_OFF
+    ShiftMode.CONTROL_CENTER -> ShiftMode.CONTROL_CENTER
+    ShiftMode.INTERIOR_TOUR -> ShiftMode.INTERIOR_TOUR
+    ShiftMode.VEHICLE_PATROL -> ShiftMode.VEHICLE_PATROL
+    else -> null
+}
+
+fun inferShift(steps: Int): String = when {
+    steps < 3_500 -> ShiftMode.DAY_OFF
+    steps < 7_500 -> ShiftMode.INTERIOR_TOUR
+    else -> ShiftMode.VEHICLE_PATROL
+}
+
+fun shiftLabel(load: String): String = when (normalizeShift(load)) {
+    ShiftMode.DAY_OFF -> "Day off · ~1,500–3,500 steps"
+    ShiftMode.CONTROL_CENTER -> "Control center · ~2,000–4,000 steps"
+    ShiftMode.VEHICLE_PATROL -> "Patrol · ~10,000 steps"
+    else -> "Interior tour · ~5,000 steps"
 }
 
 fun reminderCopy(program: Program?, shift: String): Pair<String, String> {
@@ -166,18 +204,24 @@ fun reminderCopy(program: Program?, shift: String): Pair<String, String> {
     if (day == null) {
         return "ShiftIron" to "No workout is queued. Open Plans and choose a program."
     }
-    val steps = if (shift == "patrol") {
-        "Vehicle patrol day, about 10,000 steps."
-    } else {
-        "Interior tour day, about 5,000 steps."
+    val mode = normalizeShift(shift)
+    val steps = when (mode) {
+        ShiftMode.DAY_OFF -> "Day off, mostly seated, about 1,500–3,500 steps."
+        ShiftMode.CONTROL_CENTER -> "Control center, Friday or Saturday, about 2,000–4,000 steps."
+        ShiftMode.VEHICLE_PATROL -> "Vehicle patrol, about 10,000 steps."
+        else -> "Interior tour, Monday or Thursday, about 5,000 steps."
     }
-    val caution = if (day.lowerBodyHeavy && shift == "patrol") {
-        " Heavy lower day after patrol — defer it if your legs are cooked."
-    } else {
-        ""
+    val caution = when {
+        mode == ShiftMode.VEHICLE_PATROL && day.lowerBodyHeavy ->
+            " Heavy lower day after patrol — defer it if your legs are cooked."
+        mode == ShiftMode.DAY_OFF ->
+            " Add 5 minutes of hip and thoracic mobility before heavy lower-body or pressing."
+        mode == ShiftMode.CONTROL_CENTER && day.lowerBodyHeavy ->
+            " Warm up hip flexors and hamstrings before squats, leg press, belt squat, or GHD."
+        else -> ""
     }
-    return "Tonight: ${day.name}" to
-        "${day.focus}. $steps$caution Leave 1–2 reps in reserve. Main Line Gym, Paoli."
+    val reserve = if (mode == ShiftMode.VEHICLE_PATROL) "Stay at 2 reps in reserve." else "Leave 1–2 reps in reserve."
+    return "Tonight: ${day.name}" to "${day.focus}. $steps$caution $reserve Main Line Gym, Paoli."
 }
 
 fun reminderDue(time: String, now: LocalTime = LocalTime.now(), windowMinutes: Long = 180): Boolean {
@@ -201,46 +245,49 @@ data class IntensityGuidance(
     val trimAccessory: Boolean,
 )
 
-fun intensityGuidance(fuel: FuelDay): IntensityGuidance {
-    val lowCarb = fuel.carbsG < SOLID_CARBS
-    val lowProtein = fuel.proteinG < SOLID_PROTEIN
-    val lowCalorie = fuel.caloriesConsumed < FUELED_CALORIES
-    val highSteps = fuel.stepsToday >= STEP_LIMIT
-    val fatHigh = fuel.fatG > FuelTargets.FAT
-    val shortFuel = lowCarb || lowProtein || lowCalorie || highSteps
-    val cap = fuel.fatHardCapG.takeIf { it > 0 } ?: FuelTargets.FAT_GUARDRAIL
+fun intensityGuidance(fuel: FuelDay?, shift: String): IntensityGuidance {
+    val mode = normalizeShift(shift)
+    val profile = shiftProfile(mode)
+    val cap = fuel?.fatHardCapG?.takeIf { it > 0 } ?: FuelTargets.FAT_GUARDRAIL
+    val fat = fuel?.fatG
+    val fatHigh = fat != null && fat >= cap - 5
+    val lowCarb = fuel != null && fuel.carbsG < SOLID_CARBS
+    val lowCalorie = fuel != null && fuel.caloriesConsumed < FUELED_CALORIES
+    val lowProtein = fuel != null && fuel.proteinG < SOLID_PROTEIN && mode == ShiftMode.INTERIOR_TOUR
+    val nudge = macroNudge(lowCarb, lowCalorie, lowProtein)
     if (fatHigh) {
-        val fatWhere = when {
-            fuel.fatG > cap -> "over the $cap g cap"
-            fuel.fatG == cap -> "at the $cap g cap"
-            else -> "approaching the $cap g cap"
+        val where = when {
+            fat > cap -> "over the $cap g cap"
+            fat == cap -> "at the $cap g cap"
+            else -> "near the $cap g cap"
         }
-        val volume = if (shortFuel) {
-            " Stay at 2 RIR and drop one accessory set as well. ${volumeBecause(lowCarb, lowProtein, lowCalorie, highSteps)}"
-        } else {
-            ""
+        val extra = buildString {
+            if (profile.trimAccessory) append(" Patrol still stays at 2 RIR and drops one accessory set.")
+            if (nudge.isNotEmpty()) append(" $nudge")
         }
         return IntensityGuidance(
             intensity = Intensity.Gi,
             title = "GI-Friendly Pace",
-            body = "Fat is ${fuel.fatG} g, over the ${FuelTargets.FAT} g target and $fatWhere. Take longer rest on the squat rack, leg press, and belt squat.$volume",
-            trimAccessory = shortFuel,
+            body = "Fat is $fat g, $where. Take longer rest on the squat rack, leg press, and belt squat. This pace holds on every shift.$extra ${profile.body}",
+            trimAccessory = profile.trimAccessory,
         )
     }
-    if (shortFuel) {
-        return IntensityGuidance(
+    if (nudge.isNotEmpty()) {
+        return profile.copy(
             intensity = Intensity.Controlled,
-            title = "Controlled Volume",
-            body = "Stay at 2 RIR. A new session drops one set on accessory work, anything programmed for 2 sets or fewer. ${volumeBecause(lowCarb, lowProtein, lowCalorie, highSteps)}",
-            trimAccessory = true,
+            body = "${profile.body} $nudge",
         )
     }
-    return IntensityGuidance(
-        intensity = Intensity.Push,
-        title = "Push Progression",
-        body = "Protein is at least $SOLID_PROTEIN g, carbs at least $SOLID_CARBS g, calories at least $FUELED_CALORIES, steps under $STEP_LIMIT, and fat at or under ${FuelTargets.FAT_GUARDRAIL} g. Working sets at 1–2 RIR. Add a little load or a rep when the top set is clean.",
-        trimAccessory = false,
-    )
+    return profile
+}
+
+fun warmupNote(shift: String, name: String, equipment: String): String? {
+    val mode = normalizeShift(shift)
+    return when (mode) {
+        ShiftMode.DAY_OFF -> if (rampUpLift(name, equipment)) "5-minute hip and thoracic mobility, then a ramp-up, before this." else null
+        ShiftMode.CONTROL_CENTER -> if (hipWarmupLift(name, equipment)) "Hip-flexor and hamstring warm-up before this." else null
+        else -> null
+    }
 }
 
 fun longerRestLift(name: String, equipment: String): Boolean {
@@ -248,28 +295,64 @@ fun longerRestLift(name: String, equipment: String): Boolean {
     return "belt squat" in text || "leg press" in text || "squat rack" in text
 }
 
-fun restSecondsFor(name: String, equipment: String, base: Int, fuel: FuelDay?): Int {
-    val guidance = fuel?.let(::intensityGuidance) ?: return base
+fun hipWarmupLift(name: String, equipment: String): Boolean {
+    val text = "$name $equipment".lowercase()
+    return "squat" in text || "leg press" in text || "ghd" in text || "glute-ham" in text
+}
+
+fun rampUpLift(name: String, equipment: String): Boolean {
+    val text = "$name $equipment".lowercase()
+    if ("pressdown" in text || "lateral" in text) return false
+    return hipWarmupLift(name, equipment) || "bench" in text || "deadlift" in text || "rdl" in text || "shoulder press" in text || "incline" in text
+}
+
+fun restSecondsFor(name: String, equipment: String, base: Int, fuel: FuelDay?, shift: String): Int {
+    val guidance = intensityGuidance(fuel, shift)
     if (guidance.intensity != Intensity.Gi || !longerRestLift(name, equipment)) return base
     return maxOf(base, GI_REST_SECONDS)
 }
 
-private fun volumeBecause(lowCarb: Boolean, lowProtein: Boolean, lowCalorie: Boolean, highSteps: Boolean): String {
+private fun shiftProfile(mode: String): IntensityGuidance = when (mode) {
+    ShiftMode.DAY_OFF -> IntensityGuidance(
+        intensity = Intensity.Push,
+        title = "High Readiness + Extra Warm-Up",
+        body = "Day off, mostly seated, about 1,500–3,500 steps. Full working sets at 1–2 RIR. Before heavy lower-body or pressing, do 5 minutes of hip and thoracic mobility and a ramp-up.",
+        trimAccessory = false,
+    )
+    ShiftMode.CONTROL_CENTER -> IntensityGuidance(
+        intensity = Intensity.Push,
+        title = "Fresh Legs, Stiff Hips",
+        body = "Control center, Friday or Saturday, about 2,000–4,000 steps. Working sets at 1–2 RIR. Warm up hip flexors and hamstrings before squats, leg press, belt squat, or GHD.",
+        trimAccessory = false,
+    )
+    ShiftMode.VEHICLE_PATROL -> IntensityGuidance(
+        intensity = Intensity.Controlled,
+        title = "Controlled Volume",
+        body = "Vehicle patrol, about 10,000 steps or more. Stay at 2 RIR. A new session drops one set on accessory work, anything programmed for 2 sets or fewer.",
+        trimAccessory = true,
+    )
+    else -> IntensityGuidance(
+        intensity = Intensity.Push,
+        title = "Balanced Progression",
+        body = "Interior tour, Monday or Thursday, about 5,000 steps. Working sets at 1–2 RIR. Keep the normal sets when protein and carbs are on track and fat is at or under ${FuelTargets.FAT_GUARDRAIL} g.",
+        trimAccessory = false,
+    )
+}
+
+private fun macroNudge(lowCarb: Boolean, lowCalorie: Boolean, lowProtein: Boolean): String {
     val reasons = buildList {
         if (lowCalorie) add("calories are under $FUELED_CALORIES")
         if (lowCarb) add("carbs are under $SOLID_CARBS g")
         if (lowProtein) add("protein is under $SOLID_PROTEIN g")
-        if (highSteps) add("steps are $STEP_LIMIT or more")
     }
     if (reasons.isEmpty()) return ""
-    val sentence = reasons.joinToString(", ")
-    return sentence.replaceFirstChar { it.uppercase() } + "."
+    val why = reasons.joinToString(" and ").replaceFirstChar { it.uppercase() }
+    return "$why, so stay at 2 RIR."
 }
 
 private const val SOLID_PROTEIN = 100
 private const val SOLID_CARBS = 160
 private const val FUELED_CALORIES = 1500
-private const val STEP_LIMIT = 8500
 private const val GI_REST_SECONDS = 180
 
 fun mapBlock(
