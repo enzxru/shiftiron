@@ -1,0 +1,975 @@
+[
+  {
+    "id": "belt-squat",
+    "name": "Belt squat",
+    "start": {
+      "torso": 0,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 18,
+      "elbowL": 8,
+      "armR": 18,
+      "elbowR": 8,
+      "plant": "feet",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "gear": {
+        "type": "belt"
+      },
+      "arc": "knee"
+    },
+    "end": {
+      "torso": 12,
+      "thighL": 70,
+      "kneeL": 102,
+      "thighR": 62,
+      "kneeR": 96,
+      "armL": 24,
+      "elbowL": 8,
+      "armR": 24,
+      "elbowR": 8,
+      "plant": "feet",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "gear": {
+        "type": "belt"
+      },
+      "arc": "knee"
+    }
+  },
+  {
+    "id": "leg-press",
+    "name": "Leg press",
+    "start": {
+      "torso": -58,
+      "thighL": 108,
+      "kneeL": 88,
+      "thighR": 102,
+      "kneeR": 82,
+      "armL": 150,
+      "elbowL": 20,
+      "armR": 150,
+      "elbowR": 20,
+      "plant": "fixed",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "gear": {
+        "type": "machine",
+        "pad": "legpress"
+      },
+      "arc": "knee",
+      "hipX": 118,
+      "hipY": 168
+    },
+    "end": {
+      "torso": -58,
+      "thighL": 78,
+      "kneeL": 16,
+      "thighR": 74,
+      "kneeR": 14,
+      "armL": 150,
+      "elbowL": 16,
+      "armR": 150,
+      "elbowR": 16,
+      "plant": "fixed",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "gear": {
+        "type": "machine",
+        "pad": "legpress"
+      },
+      "arc": "knee",
+      "hipX": 118,
+      "hipY": 168
+    }
+  },
+  {
+    "id": "reverse-lunge",
+    "name": "Reverse lunge",
+    "start": {
+      "torso": 0,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 12,
+      "elbowL": 8,
+      "armR": 12,
+      "elbowR": 8,
+      "plant": "feet",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "gear": {
+        "type": "dumbbell"
+      },
+      "arc": "knee"
+    },
+    "end": {
+      "torso": 8,
+      "thighL": 74,
+      "kneeL": 98,
+      "thighR": -38,
+      "kneeR": 92,
+      "armL": 8,
+      "elbowL": 8,
+      "armR": 8,
+      "elbowR": 8,
+      "plant": "feet",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "gear": {
+        "type": "dumbbell"
+      },
+      "arc": "knee"
+    }
+  },
+  {
+    "id": "hip-adduction",
+    "name": "Seated hip adduction",
+    "start": {
+      "torso": -8,
+      "thighL": 58,
+      "kneeL": 78,
+      "thighR": 112,
+      "kneeR": 78,
+      "armL": 20,
+      "elbowL": 8,
+      "armR": 20,
+      "elbowR": 8,
+      "plant": "fixed",
+      "muscles": [
+        "adductors"
+      ],
+      "gear": {
+        "type": "machine",
+        "pad": "hip"
+      },
+      "arc": "hip",
+      "hipX": 120,
+      "hipY": 150
+    },
+    "end": {
+      "torso": -8,
+      "thighL": 86,
+      "kneeL": 84,
+      "thighR": 94,
+      "kneeR": 84,
+      "armL": 20,
+      "elbowL": 8,
+      "armR": 20,
+      "elbowR": 8,
+      "plant": "fixed",
+      "muscles": [
+        "adductors"
+      ],
+      "gear": {
+        "type": "machine",
+        "pad": "hip"
+      },
+      "arc": "hip",
+      "hipX": 120,
+      "hipY": 150
+    }
+  },
+  {
+    "id": "cable-pull-through",
+    "name": "Cable pull-through",
+    "start": {
+      "torso": 58,
+      "thighL": 22,
+      "kneeL": 24,
+      "thighR": 18,
+      "kneeR": 22,
+      "armL": -18,
+      "elbowL": 6,
+      "armR": -18,
+      "elbowR": 6,
+      "plant": "feet",
+      "muscles": [
+        "glutes",
+        "hamstrings"
+      ],
+      "gear": {
+        "type": "cable",
+        "anchor": "low"
+      },
+      "arc": "hip"
+    },
+    "end": {
+      "torso": 4,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 8,
+      "elbowL": 8,
+      "armR": 8,
+      "elbowR": 8,
+      "plant": "feet",
+      "muscles": [
+        "glutes",
+        "hamstrings"
+      ],
+      "gear": {
+        "type": "cable",
+        "anchor": "low"
+      },
+      "arc": "hip"
+    }
+  },
+  {
+    "id": "bench-press",
+    "name": "Bench press",
+    "start": {
+      "torso": -90,
+      "thighL": 100,
+      "kneeL": 88,
+      "thighR": 96,
+      "kneeR": 84,
+      "armL": 72,
+      "elbowL": 100,
+      "armR": 68,
+      "elbowR": 96,
+      "plant": "fixed",
+      "muscles": [
+        "chest",
+        "triceps",
+        "shoulders"
+      ],
+      "gear": {
+        "type": "barbell"
+      },
+      "arc": "elbow",
+      "hipX": 168,
+      "hipY": 188
+    },
+    "end": {
+      "torso": -90,
+      "thighL": 100,
+      "kneeL": 88,
+      "thighR": 96,
+      "kneeR": 84,
+      "armL": 184,
+      "elbowL": 6,
+      "armR": 180,
+      "elbowR": 6,
+      "plant": "fixed",
+      "muscles": [
+        "chest",
+        "triceps",
+        "shoulders"
+      ],
+      "gear": {
+        "type": "barbell"
+      },
+      "arc": "elbow",
+      "hipX": 168,
+      "hipY": 188
+    }
+  },
+  {
+    "id": "seated-row",
+    "name": "Seated cable row",
+    "start": {
+      "torso": 6,
+      "thighL": 88,
+      "kneeL": 78,
+      "thighR": 84,
+      "kneeR": 74,
+      "armL": 86,
+      "elbowL": 12,
+      "armR": 86,
+      "elbowR": 12,
+      "plant": "fixed",
+      "muscles": [
+        "lats",
+        "upper-back"
+      ],
+      "gear": {
+        "type": "cable",
+        "anchor": "low"
+      },
+      "arc": "elbow",
+      "hipX": 130,
+      "hipY": 176
+    },
+    "end": {
+      "torso": 4,
+      "thighL": 88,
+      "kneeL": 78,
+      "thighR": 84,
+      "kneeR": 74,
+      "armL": 28,
+      "elbowL": 108,
+      "armR": 28,
+      "elbowR": 108,
+      "plant": "fixed",
+      "muscles": [
+        "lats",
+        "upper-back"
+      ],
+      "gear": {
+        "type": "cable",
+        "anchor": "low"
+      },
+      "arc": "elbow",
+      "hipX": 130,
+      "hipY": 176
+    }
+  },
+  {
+    "id": "incline-press",
+    "name": "Incline dumbbell press",
+    "start": {
+      "torso": -48,
+      "thighL": 86,
+      "kneeL": 80,
+      "thighR": 82,
+      "kneeR": 76,
+      "armL": 30,
+      "elbowL": 140,
+      "armR": 26,
+      "elbowR": 136,
+      "plant": "fixed",
+      "muscles": [
+        "chest",
+        "shoulders"
+      ],
+      "gear": {
+        "type": "dumbbell"
+      },
+      "arc": "elbow",
+      "hipX": 132,
+      "hipY": 196
+    },
+    "end": {
+      "torso": -48,
+      "thighL": 86,
+      "kneeL": 80,
+      "thighR": 82,
+      "kneeR": 76,
+      "armL": 170,
+      "elbowL": 8,
+      "armR": 166,
+      "elbowR": 8,
+      "plant": "fixed",
+      "muscles": [
+        "chest",
+        "shoulders"
+      ],
+      "gear": {
+        "type": "dumbbell"
+      },
+      "arc": "elbow",
+      "hipX": 132,
+      "hipY": 196
+    }
+  },
+  {
+    "id": "single-arm-row",
+    "name": "Single-arm cable row",
+    "start": {
+      "torso": 68,
+      "thighL": 18,
+      "kneeL": 16,
+      "thighR": 14,
+      "kneeR": 14,
+      "armL": 96,
+      "elbowL": 16,
+      "armR": 78,
+      "elbowR": 8,
+      "plant": "feet",
+      "muscles": [
+        "lats"
+      ],
+      "gear": {
+        "type": "cable",
+        "anchor": "low"
+      },
+      "arc": "elbow"
+    },
+    "end": {
+      "torso": 66,
+      "thighL": 18,
+      "kneeL": 16,
+      "thighR": 14,
+      "kneeR": 14,
+      "armL": 18,
+      "elbowL": 104,
+      "armR": 78,
+      "elbowR": 8,
+      "plant": "feet",
+      "muscles": [
+        "lats"
+      ],
+      "gear": {
+        "type": "cable",
+        "anchor": "low"
+      },
+      "arc": "elbow"
+    }
+  },
+  {
+    "id": "pressdown",
+    "name": "Cable pressdown",
+    "start": {
+      "torso": 0,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 16,
+      "elbowL": 118,
+      "armR": 16,
+      "elbowR": 118,
+      "plant": "feet",
+      "muscles": [
+        "triceps"
+      ],
+      "gear": {
+        "type": "cable",
+        "anchor": "high"
+      },
+      "arc": "elbow"
+    },
+    "end": {
+      "torso": 0,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 8,
+      "elbowL": 6,
+      "armR": 8,
+      "elbowR": 6,
+      "plant": "feet",
+      "muscles": [
+        "triceps"
+      ],
+      "gear": {
+        "type": "cable",
+        "anchor": "high"
+      },
+      "arc": "elbow"
+    }
+  },
+  {
+    "id": "rdl",
+    "name": "Barbell RDL",
+    "start": {
+      "torso": 0,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 28,
+      "elbowL": 4,
+      "armR": 26,
+      "elbowR": 4,
+      "plant": "feet",
+      "muscles": [
+        "hamstrings",
+        "glutes"
+      ],
+      "gear": {
+        "type": "barbell"
+      },
+      "arc": "hip"
+    },
+    "end": {
+      "torso": 68,
+      "thighL": 22,
+      "kneeL": 24,
+      "thighR": 18,
+      "kneeR": 20,
+      "armL": 36,
+      "elbowL": 4,
+      "armR": 34,
+      "elbowR": 4,
+      "plant": "feet",
+      "muscles": [
+        "hamstrings",
+        "glutes"
+      ],
+      "gear": {
+        "type": "barbell"
+      },
+      "arc": "hip"
+    }
+  },
+  {
+    "id": "reverse-hyper",
+    "name": "Reverse hyper",
+    "start": {
+      "torso": 88,
+      "thighL": 12,
+      "kneeL": 8,
+      "thighR": 8,
+      "kneeR": 6,
+      "armL": 92,
+      "elbowL": 10,
+      "armR": 92,
+      "elbowR": 10,
+      "plant": "fixed",
+      "muscles": [
+        "glutes",
+        "hamstrings"
+      ],
+      "gear": {
+        "type": "machine",
+        "pad": "reverse-hyper"
+      },
+      "arc": "hip",
+      "hipX": 146,
+      "hipY": 168
+    },
+    "end": {
+      "torso": 88,
+      "thighL": -72,
+      "kneeL": 8,
+      "thighR": -66,
+      "kneeR": 8,
+      "armL": 92,
+      "elbowL": 10,
+      "armR": 92,
+      "elbowR": 10,
+      "plant": "fixed",
+      "muscles": [
+        "glutes",
+        "hamstrings"
+      ],
+      "gear": {
+        "type": "machine",
+        "pad": "reverse-hyper"
+      },
+      "arc": "hip",
+      "hipX": 146,
+      "hipY": 168
+    }
+  },
+  {
+    "id": "bulgarian-split",
+    "name": "Bulgarian split squat",
+    "start": {
+      "torso": 4,
+      "thighL": 36,
+      "kneeL": 42,
+      "thighR": -18,
+      "kneeR": 48,
+      "armL": 12,
+      "elbowL": 8,
+      "armR": 12,
+      "elbowR": 8,
+      "plant": "feet",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "gear": {
+        "type": "dumbbell"
+      },
+      "arc": "knee"
+    },
+    "end": {
+      "torso": 10,
+      "thighL": 76,
+      "kneeL": 104,
+      "thighR": -42,
+      "kneeR": 96,
+      "armL": 12,
+      "elbowL": 8,
+      "armR": 12,
+      "elbowR": 8,
+      "plant": "feet",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "gear": {
+        "type": "dumbbell"
+      },
+      "arc": "knee"
+    }
+  },
+  {
+    "id": "ghd-hip",
+    "name": "GHD hip extension",
+    "start": {
+      "torso": 78,
+      "thighL": 8,
+      "kneeL": 6,
+      "thighR": 6,
+      "kneeR": 4,
+      "armL": 70,
+      "elbowL": 20,
+      "armR": 70,
+      "elbowR": 20,
+      "plant": "fixed",
+      "muscles": [
+        "glutes",
+        "hamstrings"
+      ],
+      "gear": {
+        "type": "machine",
+        "pad": "ghd"
+      },
+      "arc": "hip",
+      "hipX": 140,
+      "hipY": 176
+    },
+    "end": {
+      "torso": 2,
+      "thighL": 8,
+      "kneeL": 6,
+      "thighR": 6,
+      "kneeR": 4,
+      "armL": 12,
+      "elbowL": 8,
+      "armR": 12,
+      "elbowR": 8,
+      "plant": "fixed",
+      "muscles": [
+        "glutes",
+        "hamstrings"
+      ],
+      "gear": {
+        "type": "machine",
+        "pad": "ghd"
+      },
+      "arc": "hip",
+      "hipX": 140,
+      "hipY": 176
+    }
+  },
+  {
+    "id": "hip-abduction",
+    "name": "Seated hip abduction",
+    "start": {
+      "torso": -8,
+      "thighL": 86,
+      "kneeL": 84,
+      "thighR": 94,
+      "kneeR": 84,
+      "armL": 20,
+      "elbowL": 8,
+      "armR": 20,
+      "elbowR": 8,
+      "plant": "fixed",
+      "muscles": [
+        "abductors",
+        "glutes"
+      ],
+      "gear": {
+        "type": "machine",
+        "pad": "hip"
+      },
+      "arc": "hip",
+      "hipX": 120,
+      "hipY": 150
+    },
+    "end": {
+      "torso": -8,
+      "thighL": 52,
+      "kneeL": 76,
+      "thighR": 118,
+      "kneeR": 76,
+      "armL": 20,
+      "elbowL": 8,
+      "armR": 20,
+      "elbowR": 8,
+      "plant": "fixed",
+      "muscles": [
+        "abductors",
+        "glutes"
+      ],
+      "gear": {
+        "type": "machine",
+        "pad": "hip"
+      },
+      "arc": "hip",
+      "hipX": 120,
+      "hipY": 150
+    }
+  },
+  {
+    "id": "lat-pulldown",
+    "name": "Lat pulldown",
+    "start": {
+      "torso": 4,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 176,
+      "elbowL": 8,
+      "armR": 176,
+      "elbowR": 8,
+      "plant": "feet",
+      "muscles": [
+        "lats",
+        "biceps"
+      ],
+      "gear": {
+        "type": "cable",
+        "anchor": "high"
+      },
+      "arc": "elbow"
+    },
+    "end": {
+      "torso": 12,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 36,
+      "elbowL": 108,
+      "armR": 36,
+      "elbowR": 108,
+      "plant": "feet",
+      "muscles": [
+        "lats",
+        "biceps"
+      ],
+      "gear": {
+        "type": "cable",
+        "anchor": "high"
+      },
+      "arc": "elbow"
+    }
+  },
+  {
+    "id": "shoulder-press",
+    "name": "Seated dumbbell press",
+    "start": {
+      "torso": -6,
+      "thighL": 86,
+      "kneeL": 82,
+      "thighR": 82,
+      "kneeR": 78,
+      "armL": 62,
+      "elbowL": 100,
+      "armR": 58,
+      "elbowR": 96,
+      "plant": "fixed",
+      "muscles": [
+        "shoulders",
+        "triceps"
+      ],
+      "gear": {
+        "type": "dumbbell"
+      },
+      "arc": "elbow",
+      "hipX": 132,
+      "hipY": 188
+    },
+    "end": {
+      "torso": -4,
+      "thighL": 86,
+      "kneeL": 82,
+      "thighR": 82,
+      "kneeR": 78,
+      "armL": 178,
+      "elbowL": 8,
+      "armR": 176,
+      "elbowR": 8,
+      "plant": "fixed",
+      "muscles": [
+        "shoulders",
+        "triceps"
+      ],
+      "gear": {
+        "type": "dumbbell"
+      },
+      "arc": "elbow",
+      "hipX": 132,
+      "hipY": 188
+    }
+  },
+  {
+    "id": "pull-up",
+    "name": "Pull-up",
+    "start": {
+      "torso": 0,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 176,
+      "elbowL": 4,
+      "armR": 176,
+      "elbowR": 4,
+      "plant": "feet",
+      "muscles": [
+        "lats",
+        "biceps"
+      ],
+      "gear": {
+        "type": "pullup"
+      },
+      "arc": "elbow"
+    },
+    "end": {
+      "torso": 6,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 148,
+      "elbowL": 118,
+      "armR": 148,
+      "elbowR": 118,
+      "plant": "feet",
+      "muscles": [
+        "lats",
+        "biceps"
+      ],
+      "gear": {
+        "type": "pullup"
+      },
+      "arc": "elbow"
+    }
+  },
+  {
+    "id": "lateral-raise",
+    "name": "Dumbbell lateral raise",
+    "start": {
+      "torso": 0,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 14,
+      "elbowL": 16,
+      "armR": 14,
+      "elbowR": 16,
+      "plant": "feet",
+      "muscles": [
+        "shoulders"
+      ],
+      "gear": {
+        "type": "dumbbell"
+      },
+      "arc": "shoulder"
+    },
+    "end": {
+      "torso": 0,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 92,
+      "elbowL": 18,
+      "armR": 92,
+      "elbowR": 18,
+      "plant": "feet",
+      "muscles": [
+        "shoulders"
+      ],
+      "gear": {
+        "type": "dumbbell"
+      },
+      "arc": "shoulder"
+    }
+  },
+  {
+    "id": "cable-curl",
+    "name": "Cable curl",
+    "start": {
+      "torso": 0,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 10,
+      "elbowL": 6,
+      "armR": 10,
+      "elbowR": 6,
+      "plant": "feet",
+      "muscles": [
+        "biceps"
+      ],
+      "gear": {
+        "type": "cable",
+        "anchor": "low"
+      },
+      "arc": "elbow"
+    },
+    "end": {
+      "torso": 0,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 12,
+      "elbowL": 138,
+      "armR": 12,
+      "elbowR": 138,
+      "plant": "feet",
+      "muscles": [
+        "biceps"
+      ],
+      "gear": {
+        "type": "cable",
+        "anchor": "low"
+      },
+      "arc": "elbow"
+    }
+  },
+  {
+    "id": "generic",
+    "name": "General strength",
+    "start": {
+      "torso": 0,
+      "thighL": 6,
+      "kneeL": 8,
+      "thighR": 4,
+      "kneeR": 6,
+      "armL": 12,
+      "elbowL": 8,
+      "armR": 12,
+      "elbowR": 8,
+      "plant": "feet",
+      "muscles": [
+        "core"
+      ],
+      "gear": {
+        "type": "dumbbell"
+      },
+      "arc": "knee"
+    },
+    "end": {
+      "torso": 10,
+      "thighL": 52,
+      "kneeL": 70,
+      "thighR": 46,
+      "kneeR": 64,
+      "armL": 12,
+      "elbowL": 8,
+      "armR": 12,
+      "elbowR": 8,
+      "plant": "feet",
+      "muscles": [
+        "core",
+        "quads"
+      ],
+      "gear": {
+        "type": "dumbbell"
+      },
+      "arc": "knee"
+    }
+  }
+]
