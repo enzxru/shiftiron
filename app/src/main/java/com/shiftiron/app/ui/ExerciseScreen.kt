@@ -72,7 +72,6 @@ fun ExerciseScreen(
     var pickingDiagram by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val diagrams = remember { DiagramCatalog.all(context) }
-    val diagram = remember(diagramId) { DiagramCatalog.get(context, diagramId) }
     val photo = remember(imageRef, pending) {
         ImageStore.bitmap(context, pending ?: imageRef)
     }
@@ -90,8 +89,15 @@ fun ExerciseScreen(
         QuietButton("Back", onClick = onBack)
         Text(if (existing == null) "New exercise" else existing.name, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
         Text("Setup and form cues. Working sets stop at 1–2 reps in reserve.", color = ShiftColors.Muted)
-        PoseDiagram(diagram.start, diagram.end, muscles, photo)
-        Text(diagram.name, color = ShiftColors.Steel)
+        HowToContent(
+            name = name,
+            equipment = equipment,
+            diagramId = diagramId,
+            muscles = muscles,
+            cues = cues.lines().map { it.trim() }.filter { it.isNotEmpty() },
+            photo = photo,
+            showTitle = false,
+        )
         TouchButton("Choose diagram", outline = true) { pickingDiagram = true }
         TouchButton("Choose demo photo") { picker.launch("image/*") }
         if (imageRef != null || pending != null) {

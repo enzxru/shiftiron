@@ -2,6 +2,7 @@ package com.shiftiron.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -11,6 +12,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -19,12 +21,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shiftiron.app.data.ImageStore
 import com.shiftiron.app.domain.formatMinutes
 import com.shiftiron.app.domain.formatSetLoad
 import com.shiftiron.app.domain.formatShortDate
@@ -39,7 +44,9 @@ import kotlin.math.roundToInt
 @Composable
 fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
     val session = state.activeSession
+    val context = LocalContext.current
     val restUntil by vm.restUntil.collectAsState()
+    var howToId by remember { mutableStateOf<String?>(null) }
     var remaining by remember { mutableIntStateOf(0) }
     LaunchedEffect(restUntil) {
         val until = restUntil
@@ -108,15 +115,22 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
             }
             SectionCard {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(template?.name ?: block.name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                             Text(previousText, color = ShiftColors.Steel)
                         }
-                        Text(
-                            "${block.sets.count { it.completed }}/${block.sets.size}",
-                            color = ShiftColors.Cyan,
-                        )
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                "${block.sets.count { it.completed }}/${block.sets.size}",
+                                color = ShiftColors.Cyan,
+                            )
+                            TextButton(
+                                onClick = { howToId = block.exerciseId },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("How to") }
+                        }
                     }
                     TouchButton(
                         if (openId == block.exerciseId) "Hide sets" else "Log sets",
@@ -169,6 +183,20 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
         } else {
             QuietButton("Discard session") { confirmDiscard = true }
         }
+    }
+    val howToBlock = howToId?.let { id -> session.exercises.find { it.exerciseId == id } }
+    if (howToBlock != null) {
+        val template = state.exercise(howToBlock.exerciseId)
+        val photo = remember(template?.customImage) { ImageStore.bitmap(context, template?.customImage) }
+        HowToSheet(
+            name = template?.name ?: howToBlock.name,
+            equipment = template?.equipment.orEmpty(),
+            diagramId = template?.diagramId ?: "generic",
+            muscles = template?.muscles ?: emptyList(),
+            cues = template?.cues ?: emptyList(),
+            photo = photo,
+            onDismiss = { howToId = null },
+        )
     }
 }
 

@@ -9,19 +9,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -56,6 +62,65 @@ fun TouchButton(
 @Composable
 fun QuietButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp)) { Text(text) }
+}
+
+@Composable
+fun HowToContent(
+    name: String,
+    equipment: String,
+    diagramId: String,
+    muscles: List<String>,
+    cues: List<String>,
+    photo: ImageBitmap?,
+    modifier: Modifier = Modifier,
+    showTitle: Boolean = true,
+) {
+    val context = LocalContext.current
+    val diagram = remember(diagramId) { DiagramCatalog.get(context, diagramId.ifBlank { "generic" }) }
+    val shownMuscles = muscles.ifEmpty { diagram.start.muscles }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (showTitle && name.isNotBlank()) {
+            Text(name, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Text(diagram.name.ifBlank { equipment.ifBlank { "Setup" } }, color = ShiftColors.Steel)
+        PoseDiagram(diagram.start, diagram.end, shownMuscles, photo)
+        Text("Setup", color = ShiftColors.Steel, fontWeight = FontWeight.SemiBold)
+        if (cues.isEmpty()) {
+            Text("Follow the start and finish positions.", color = ShiftColors.Muted)
+        } else {
+            cues.forEach { cue -> Text("• $cue") }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HowToSheet(
+    name: String,
+    equipment: String,
+    diagramId: String,
+    muscles: List<String>,
+    cues: List<String>,
+    photo: ImageBitmap?,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = ShiftColors.Charcoal,
+    ) {
+        HowToContent(
+            name = name,
+            equipment = equipment,
+            diagramId = diagramId,
+            muscles = muscles,
+            cues = cues,
+            photo = photo,
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+        )
+    }
 }
 
 @Composable
