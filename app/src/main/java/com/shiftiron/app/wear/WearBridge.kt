@@ -1,0 +1,310 @@
+package com.shiftiron.app.wear
+
+import android.app.Application
+import android.content.Context
+import com.google.android.gms.wearable.PutDataMapRequest
+import com.google.android.gms.wearable.Wearable
+import com.shiftiron.app.data.Repository
+import com.shiftiron.app.data.ShiftIronDatabase
+import com.shiftiron.app.data.logSet as applyLoggedSet
+import com.shiftiron.app.data.toModel
+import com.shiftiron.app.domain.restSecondsFor
+import com.shiftiron.app.domain.todayIso
+import com.shiftiron.app.model.Session
+import com.shiftiron.app.ui.AppState
+import com.shiftiron.sync.WatchExercise
+import com.shiftiron.sync.WatchLog
+import com.shiftiron.sync.WatchSet
+import com.shiftiron.sync.WatchWorkout
+import com.shiftiron.sync.WearPaths
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+
+object WearBridge {
+    val latest = MutableStateFlow(WatchWorkout())
+
+    private val io = CoroutineScope(Dispatchers.IO)
+    private val gate = Mutex()
+    private var onLog: ((String, String, String, Int) -> Unit)? = null
+    private var collectJob: Job? = null
+    private var trackedId: String? = null
+    private var healthKey = ""
+    private var healthSessionId: String? = null
+    private var healthBits = HealthBits()
+    private var lastHealthAttempt = 0L
+    @Volatile private var lastState: AppState? = null
+    @Volatile private var lastRest: Long? = null
+    @Volatile private var lastPushed: WatchWorkout? = null
+
+    fun attach(
+        app: Application,
+        state: StateFlow<AppState>,
+        restUntil: StateFlow<Long?>,
+        scope: CoroutineScope,
+        onLogSet: (String, String, String, Int) -> Unit,
+    ) {
+        onLog = onLogSet
+        if (trackedId == null) trackedId = WearPrefs.tracked(app)
+        collectJob?.cancel()
+        collectJob = scope.launch {
+            launch {
+                combine(state, restUntil) { snapshot, rest -> snapshot to rest }.collect { (snapshot, rest) ->
+                    publish(app, snapshot, rest)
+                }
+            }
+            while (isActive) {
+                delay(30_000)
+                val snapshot = lastState ?: continue
+                if (snapshot.activeSession != null) publish(app, snapshot, lastRest)
+            }
+        }
+    }
+
+    fun restoreRest(app: Application, restUntil: StateFlow<Long?>, apply: (Long) -> Unit) {
+        val saved = WearPrefs.restUntil(app)
+        if (saved != null && saved > System.currentTimeMillis() && restUntil.value == null) {
+            apply(saved)
+        }
+    }
+
+    fun detach() {
+        onLog = null
+        collectJob?.cancel()
+        collectJob = null
+    }
+
+    fun onWatchLog(context: Context, log: WatchLog) {
+        val current = latest.value
+        if (current.sessionId.isNotBlank() && current.sessionId != log.sessionId) return
+        val known = current.exercises.find { it.id == log.exerciseId }?.sets?.find { it.id == log.setId }
+        if (known?.completed == true) return
+        val handler = onLog
+        if (handler != null) {
+            handler(log.sessionId, log.exerciseId, log.setId, log.restSeconds)
+            return
+        }
+        io.launch { logFromDisk(context.applicationContext, log) }
+    }
+
+    fun onRefresh(context: Context) {
+        io.launch {
+            val state = lastState
+            if (collectJob?.isActive == true && state != null) {
+                publish(context.applicationContext, state, lastRest)
+            } else {
+                publishFromDisk(context.applicationContext)
+            }
+        }
+    }
+
+    private suspend fun logFromDisk(context: Context, log: WatchLog) {
+        val repo = Repository(context, ShiftIronDatabase.get(context))
+        var logged = false
+        repo.edit { current ->
+            val session = current.sessions.find { it.id == log.sessionId && !it.completed } ?: return@edit current
+            val set = session.exercises
+                .find { it.exerciseId == log.exerciseId }
+                ?.sets
+                ?.find { it.id == log.setId }
+            if (set == null || set.completed) return@edit current
+            logged = true
+            current.copy(
+                sessions = current.sessions.map { item ->
+                    if (item.id == log.sessionId) applyLoggedSet(item, log.exerciseId, log.setId) else item
+                },
+            )
+        }
+        if (logged) {
+            val until = System.currentTimeMillis() + log.restSeconds.coerceAtLeast(15) * 1000L
+            WearPrefs.saveRest(context, until)
+        }
+        publishFromDisk(context)
+    }
+
+    private suspend fun publishFromDisk(context: Context) {
+        val repo = Repository(context, ShiftIronDatabase.get(context))
+        val snapshot = repo.read()
+        val fuel = ShiftIronDatabase.get(context).fuel().forDate(todayIso())?.toModel()
+        val state = AppState(
+            ready = true,
+            exercises = snapshot.exercises,
+            programs = snapshot.programs,
+            sessions = snapshot.sessions,
+            settings = snapshot.settings,
+            fuelToday = fuel,
+        )
+        publish(context, state, WearPrefs.restUntil(context))
+    }
+
+    private suspend fun publish(context: Context, state: AppState, restUntil: Long?) {
+        withContext(Dispatchers.IO) {
+            gate.withLock {
+                if (!state.ready) return@withLock
+                lastState = state
+                lastRest = restUntil
+                WearPrefs.saveRest(context, restUntil)
+                if (trackedId == null) trackedId = WearPrefs.tracked(context)
+                val active = state.activeSession
+                val previous = trackedId
+                if (previous != null && state.sessions.none { it.id == previous }) {
+                    SamsungHealthShare.delete(context, previous)
+                    trackedId = null
+                    WearPrefs.saveTracked(context, null)
+                    healthKey = ""
+                    healthBits = HealthBits()
+                    healthSessionId = null
+                }
+                val session = when {
+                    active != null -> active.also {
+                        trackedId = it.id
+                        WearPrefs.saveTracked(context, it.id)
+                    }
+                    else -> trackedId?.let { id ->
+                        state.sessions.find { it.id == id && it.completed && recent(it) }
+                    }
+                }
+                if (session == null) {
+                    val idle = WatchWorkout()
+                    if (idle != lastPushed) {
+                        lastPushed = idle
+                        latest.value = idle
+                        push(context, idle)
+                    }
+                    return@withLock
+                }
+                var workout = describe(state, session, live = active != null, restUntil = restUntil)
+                val shouldWrite = session.completed || session.exercises.any { block -> block.sets.any { it.completed } }
+                val key = "${session.id}|$shouldWrite|${session.completed}|${workout.completedSets}|${session.finishedAt}"
+                if (session.id != healthSessionId) {
+                    healthBits = HealthBits()
+                    healthSessionId = session.id
+                    healthKey = ""
+                }
+                val due = key != healthKey || System.currentTimeMillis() - lastHealthAttempt > 30_000
+                if (due) {
+                    val names = state.exercises.associate { it.id to it.name }
+                    healthBits = SamsungHealthShare.sync(context, session, names, shouldWrite)
+                    healthKey = key
+                    lastHealthAttempt = System.currentTimeMillis()
+                }
+                workout = workout.withHealth(
+                    written = healthBits.written,
+                    heartRateMin = healthBits.heartRateMin,
+                    heartRateMax = healthBits.heartRateMax,
+                    heartRateAvg = healthBits.heartRateAvg,
+                    caloriesKcal = healthBits.caloriesKcal,
+                )
+                if (workout == lastPushed) return@withLock
+                lastPushed = workout
+                latest.value = workout
+                push(context, workout)
+            }
+        }
+    }
+
+    private suspend fun push(context: Context, workout: WatchWorkout) {
+        runCatching {
+            val request = PutDataMapRequest.create(WearPaths.WORKOUT).apply {
+                dataMap.putString(WearPaths.PAYLOAD, workout.toJson())
+            }.asPutDataRequest().setUrgent()
+            Wearable.getDataClient(context).putDataItem(request).await()
+        }
+    }
+
+    private fun describe(state: AppState, session: Session, live: Boolean, restUntil: Long?): WatchWorkout {
+        val block = session.exercises.firstOrNull { exercise -> exercise.sets.any { !it.completed } }
+            ?: session.exercises.lastOrNull()
+        val openIndex = block?.sets?.indexOfFirst { !it.completed } ?: -1
+        val setIndex = when {
+            block == null || block.sets.isEmpty() -> -1
+            openIndex >= 0 -> openIndex
+            else -> block.sets.lastIndex
+        }
+        val set = if (block != null && setIndex >= 0) block.sets[setIndex] else null
+        val template = block?.let { state.exercise(it.exerciseId) }
+        val restSeconds = if (block == null) {
+            state.settings.restSeconds
+        } else {
+            restSecondsFor(
+                template?.name ?: block.name,
+                template?.equipment.orEmpty(),
+                template?.restSeconds ?: state.settings.restSeconds,
+                state.fuelToday,
+                state.settings.shiftLoad,
+            )
+        }
+        val exercises = session.exercises.map { exercise ->
+            val name = state.exercise(exercise.exerciseId)?.name ?: exercise.name
+            WatchExercise(
+                id = exercise.exerciseId,
+                name = name,
+                sets = exercise.sets.map { item ->
+                    WatchSet(id = item.id, weight = item.weight, reps = item.reps, completed = item.completed)
+                },
+            )
+        }
+        val completedSets = session.exercises.sumOf { exercise -> exercise.sets.count { it.completed } }
+        val totalSets = session.exercises.sumOf { it.sets.size }
+        return WatchWorkout(
+            active = live,
+            finished = session.completed,
+            sessionId = session.id,
+            dayName = session.dayName,
+            programName = session.programName,
+            exerciseId = block?.exerciseId.orEmpty(),
+            exerciseName = template?.name ?: block?.name.orEmpty(),
+            setId = set?.id.orEmpty(),
+            setNumber = if (setIndex >= 0) setIndex + 1 else 0,
+            setCount = block?.sets?.size ?: 0,
+            weight = set?.weight,
+            reps = set?.reps,
+            completedSets = completedSets,
+            totalSets = totalSets,
+            restUntilEpoch = restUntil?.takeIf { it > System.currentTimeMillis() } ?: 0L,
+            restSeconds = restSeconds,
+            canLog = live && set != null && !set.completed,
+            exercises = exercises,
+        )
+    }
+
+    private fun recent(session: Session): Boolean {
+        val raw = session.finishedAt ?: session.startedAt
+        val instant = runCatching { Instant.parse(raw) }.getOrNull() ?: return false
+        return !instant.isBefore(Instant.now().minus(18, ChronoUnit.HOURS))
+    }
+}
+
+private object WearPrefs {
+    private const val PREFS = "shiftiron_wear"
+    private const val REST = "rest_until"
+    private const val TRACKED = "tracked_session"
+
+    fun restUntil(context: Context): Long? {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(REST, 0L).takeIf { it > 0L }
+    }
+
+    fun saveRest(context: Context, until: Long?) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(REST, until ?: 0L).apply()
+    }
+
+    fun tracked(context: Context): String? {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TRACKED, null)?.takeIf { it.isNotBlank() }
+    }
+
+    fun saveTracked(context: Context, id: String?) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(TRACKED, id.orEmpty()).apply()
+    }
+}

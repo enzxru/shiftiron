@@ -27,3 +27,31 @@ Needs JDK 17 and an Android SDK with platform 36.
 Readiness is Day Off, Control Center, 5k Tour, or 10k Patrol. A heavy lower day on a patrol day can be deferred in one tap. Allow notifications in Settings for the 10:15 PM or 10:45 PM reminder that names the queued day.
 
 An update install keeps the Room database. A full uninstall removes it. The app also keeps a copy at Downloads/ShiftIron/shiftiron-log.json and reads that copy back on the next install when the new database has no sessions. Allow all-files access when Android asks, so that copy can be written. Export from Settings still replaces the on-phone log with a chosen file. Archiving or switching a program does not delete session history.
+
+## Galaxy Watch
+
+ShiftIron Watch is the Wear OS companion for a paired Galaxy Watch. It uses the same package, `com.shiftiron.app`, so it talks to the phone app. The phone keeps the log. The watch shows the exercise you are on, the set, and the rest timer. Logging a set on the watch writes it on the phone, and a set logged on the phone shows up on the watch.
+
+The phone sends that session to Samsung Health through Health Connect, which is how Samsung Health takes a workout from another app. Heart rate and calories are shown on the phone and the watch only when Samsung Health already has them for that session. If it has nothing, those numbers stay blank.
+
+Install the new phone APK over the copy that is already there. That is an in-place update: same app, same signature, newer version code. Do not uninstall. The Room log stays.
+
+### Where the APKs are
+
+A local `./gradlew assembleDebug` writes:
+
+- Phone: `app/build/outputs/apk/debug/app-debug.apk`
+- Watch: `watch/build/outputs/apk/debug/watch-debug.apk`
+
+GitHub Actions uploads those as **ShiftIron-debug-apk** and **ShiftIron-watch-debug-apk**.
+
+### On the watch
+
+1. Install the phone APK over the existing ShiftIron app and open it. Allow the health permission when it asks.
+2. On the phone, open Samsung Health, then Settings, then Health Connect. Allow Samsung Health to read and write exercise and heart rate.
+3. On the watch, open Settings, then About watch, then Software information. Tap Software version until developer mode turns on.
+4. Open Settings, then Developer options. Turn on ADB debugging and Debug over Wi-Fi, and note the IP and port.
+5. With the computer on that same Wi-Fi, run `adb connect IP:PORT`, then `adb install` the watch APK.
+
+The watch and phone need to be paired, with Bluetooth on, or the workout cannot sync.
+

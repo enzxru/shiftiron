@@ -32,6 +32,7 @@ import com.shiftiron.app.model.Session
 import com.shiftiron.app.model.Settings
 import com.shiftiron.app.model.Snapshot
 import com.shiftiron.app.reminder.ReminderScheduler
+import com.shiftiron.app.wear.WearBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -91,6 +92,17 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
             message = note,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppState())
+
+    init {
+        WearBridge.restoreRest(getApplication(), restUntil, ::setRestUntil)
+        WearBridge.attach(
+            app = getApplication(),
+            state = state,
+            restUntil = restUntil,
+            scope = viewModelScope,
+            onLogSet = ::logSet,
+        )
+    }
 
     fun clearMessage() {
         message.value = null
@@ -487,6 +499,11 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
             repo.edit(block)
             if (reschedule) ReminderScheduler.refresh(getApplication())
         }
+    }
+
+    override fun onCleared() {
+        WearBridge.detach()
+        super.onCleared()
     }
 }
 

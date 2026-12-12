@@ -110,6 +110,7 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
                 }
             }
         }
+        SamsungHealthLine(session.id)
         session.exercises.forEach { block ->
             val template = state.exercise(block.exerciseId)
             val previous = previousTopSet(state.sessions, block.exerciseId, session.id)

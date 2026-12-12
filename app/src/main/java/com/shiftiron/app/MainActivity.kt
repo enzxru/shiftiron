@@ -9,16 +9,22 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.health.connect.client.PermissionController
 import com.shiftiron.app.data.LogArchive
 import com.shiftiron.app.data.Repository
 import com.shiftiron.app.data.ShiftIronDatabase
 import com.shiftiron.app.ui.ShiftIronRoot
 import com.shiftiron.app.ui.ShiftIronViewModel
 import com.shiftiron.app.ui.theme.ShiftIronTheme
+import com.shiftiron.app.wear.SamsungHealthShare
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val healthPermission = registerForActivityResult(
+        PermissionController.createRequestPermissionResultContract(),
+    ) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -43,6 +49,14 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch(Dispatchers.IO) {
             Repository(applicationContext, ShiftIronDatabase.get(applicationContext)).syncArchive()
+        }
+        if (!SamsungHealthShare.prompted(this)) {
+            lifecycleScope.launch {
+                val missing = SamsungHealthShare.missing(applicationContext)
+                if (missing.isEmpty()) return@launch
+                SamsungHealthShare.markPrompted(this@MainActivity)
+                healthPermission.launch(missing)
+            }
         }
     }
 }
