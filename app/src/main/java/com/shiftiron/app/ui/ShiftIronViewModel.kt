@@ -17,6 +17,7 @@ import com.shiftiron.app.domain.dayAt
 import com.shiftiron.app.domain.mapBlock
 import com.shiftiron.app.domain.moveItem
 import com.shiftiron.app.domain.nowIso
+import com.shiftiron.app.domain.parseSessionDate
 import com.shiftiron.app.domain.swapItem
 import com.shiftiron.app.domain.ShiftSource
 import com.shiftiron.app.domain.normalizeShift
@@ -158,6 +159,45 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun startPastSession(date: String, dayId: String, onStarted: (Boolean) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val id = repo.startSession(date, dayId)
+            withContext(Dispatchers.Main) { onStarted(id != null) }
+        }
+    }
+
+    fun changeSessionDate(id: String, date: String) {
+        val parsed = parseSessionDate(date)
+        if (parsed == null) {
+            note("Pick a date that is today or earlier.")
+            return
+        }
+        mutate { current ->
+            if (current.sessions.none { it.id == id }) return@mutate current
+            current.copy(
+                sessions = current.sessions.map { session ->
+                    if (session.id == id) session.copy(date = parsed) else session
+                },
+            )
+        }
+    }
+
+    fun resumeSession(id: String, onResumed: (Boolean) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            var opened = false
+            repo.edit { current ->
+                val session = current.sessions.find { it.id == id && !it.completed }
+                if (session == null) {
+                    current
+                } else {
+                    opened = true
+                    current.copy(settings = current.settings.copy(activeSessionId = id))
+                }
+            }
+            withContext(Dispatchers.Main) { onResumed(opened) }
+        }
+    }
+
     fun discardSession(id: String) = mutate { current ->
         current.copy(
             sessions = current.sessions.filter { it.id != id },
@@ -176,6 +216,7 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
             sessions = current.sessions.map { if (it.id == id) finished else it },
             programs = current.programs.map { program ->
                 if (program.id != session.programId || program.days.isEmpty()) program
+                else if (dayAt(program)?.id != session.dayId) program
                 else program.copy(nextDayIndex = (program.nextDayIndex + 1) % program.days.size)
             },
             settings = if (current.settings.activeSessionId == id) {

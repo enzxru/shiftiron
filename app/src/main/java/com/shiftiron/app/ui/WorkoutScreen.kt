@@ -40,6 +40,7 @@ import com.shiftiron.app.domain.trimNumber
 import com.shiftiron.app.model.SetLog
 import com.shiftiron.app.ui.theme.ShiftColors
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 @Composable
@@ -79,6 +80,7 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
         )
     }
     var confirmDiscard by remember { mutableStateOf(false) }
+    var pickingDate by remember { mutableStateOf(false) }
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -90,6 +92,8 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
             letterSpacing = 1.2.sp,
         )
         Text(session.dayName, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        Text(formatShortDate(session.date), color = ShiftColors.Steel, fontSize = 18.sp)
+        QuietButton("Change date") { pickingDate = true }
         Text("Leave 1–2 RIR. Fat hard stop 85 g after you eat.", color = ShiftColors.Muted)
         IntensityBanner(state.fuelToday, state.settings.shiftLoad)
         if (remaining > 0) {
@@ -187,6 +191,17 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
         } else {
             QuietButton("Discard session") { confirmDiscard = true }
         }
+    }
+    if (pickingDate) {
+        val initial = runCatching { LocalDate.parse(session.date.take(10)) }.getOrDefault(LocalDate.now())
+        SessionDateDialog(
+            initial = initial,
+            onDismiss = { pickingDate = false },
+            onDate = { date ->
+                vm.changeSessionDate(session.id, date.toString())
+                pickingDate = false
+            },
+        )
     }
     val howToBlock = howToId?.let { id -> session.exercises.find { it.exerciseId == id } }
     if (howToBlock != null) {

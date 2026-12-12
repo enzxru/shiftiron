@@ -20,11 +20,14 @@ import com.shiftiron.app.domain.formatShortDate
 import com.shiftiron.app.domain.sessionVolume
 import com.shiftiron.app.domain.shiftLabel
 import com.shiftiron.app.domain.trimNumber
+import com.shiftiron.app.model.Session
 import com.shiftiron.app.ui.theme.ShiftColors
+import java.time.LocalDate
 
 @Composable
-fun HistoryScreen(state: AppState) {
+fun HistoryScreen(state: AppState, vm: ShiftIronViewModel, onOpen: (String) -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<Session?>(null) }
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -32,15 +35,29 @@ fun HistoryScreen(state: AppState) {
         Text("LOG", color = ShiftColors.Cyan, fontSize = 11.sp, letterSpacing = 1.2.sp)
         Text("History", fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
         Text(
-            "Finished sessions stay here when you archive, switch, or duplicate a program.",
+            "Finished sessions stay here when you archive, switch, or duplicate a program. Change a date without touching the sets.",
             color = ShiftColors.Muted,
         )
+        val editingSession = editing
+        if (editingSession != null) {
+            val initial = runCatching { LocalDate.parse(editingSession.date.take(10)) }.getOrDefault(LocalDate.now())
+            SessionDateDialog(
+                initial = initial,
+                onDismiss = { editing = null },
+                onDate = { date ->
+                    vm.changeSessionDate(editingSession.id, date.toString())
+                    editing = null
+                },
+            )
+        }
         if (state.sessions.isEmpty()) {
             SectionCard {
                 Text("No sessions yet. Start tonight's day from Today.", Modifier.padding(16.dp), color = ShiftColors.Muted)
             }
         }
-        state.sessions.forEach { session ->
+        state.sessions
+            .sortedWith(compareByDescending<Session> { it.date }.thenByDescending { it.startedAt })
+            .forEach { session ->
             val volume = sessionVolume(session)
             SectionCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -53,6 +70,10 @@ fun HistoryScreen(state: AppState) {
                         if (session.completed) "${trimNumber(volume)} lb volume" else "In progress",
                         color = if (session.completed) ShiftColors.Steel else ShiftColors.Cyan,
                     )
+                    if (!session.completed) {
+                        TouchButton("Open", outline = true) { onOpen(session.id) }
+                    }
+                    TouchButton("Change date", outline = true) { editing = session }
                     QuietButton(if (open == session.id) "Hide" else "Sets") {
                         open = if (open == session.id) null else session.id
                     }

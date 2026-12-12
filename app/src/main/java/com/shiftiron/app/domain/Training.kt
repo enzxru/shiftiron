@@ -21,6 +21,13 @@ fun nowIso(): String = Instant.now().toString()
 
 fun todayIso(date: LocalDate = LocalDate.now()): String = date.toString()
 
+/** A log date of today or earlier, or null when the text is not a usable date. */
+fun parseSessionDate(raw: String, today: LocalDate = LocalDate.now()): String? {
+    val date = runCatching { LocalDate.parse(raw.trim().take(10)) }.getOrNull() ?: return null
+    if (date.isAfter(today)) return null
+    return date.toString()
+}
+
 fun formatClock(time: LocalTime = LocalTime.now()): String =
     time.format(DateTimeFormatter.ofPattern("h:mm a", Locale.US))
 
@@ -110,7 +117,7 @@ fun previousTopSet(
 ): PreviousSet? {
     val ordered = sessions
         .filter { it.completed && it.id != excludeSessionId }
-        .sortedByDescending { it.startedAt }
+        .sortedWith(compareByDescending<Session> { it.date }.thenByDescending { it.startedAt })
     for (session in ordered) {
         val block = session.exercises.find { it.exerciseId == exerciseId } ?: continue
         val done = block.sets.filter { it.completed && (it.reps ?: 0.0) > 0.0 }

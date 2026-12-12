@@ -108,7 +108,11 @@ fun ShiftIronRoot(vm: ShiftIronViewModel) {
                         onCreate = { stack = stack + Route.Exercise(null, null, null) },
                         onBack = { stack = stack.dropLast(1) },
                     )
-                    Route.History -> HistoryScreen(state)
+                    Route.History -> HistoryScreen(state, vm) { id ->
+                        vm.resumeSession(id) { opened ->
+                            if (opened) stack = listOf(Route.Today, Route.Workout)
+                        }
+                    }
                     Route.Settings -> SettingsScreen(state, vm)
                 }
             }

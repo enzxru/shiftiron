@@ -90,6 +90,7 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
                         TouchButton("Train it", Modifier.weight(1f), outline = true) { vm.dismissPatrol() }
                     }
                 }
+                var missed by remember { mutableStateOf(false) }
                 val session = state.activeSession
                 if (session != null) {
                     TouchButton("Resume ${session.dayName}", onClick = onStart)
@@ -102,6 +103,22 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
                             }
                         },
                         enabled = day != null && day.exerciseIds.isNotEmpty(),
+                    )
+                }
+                if (program != null && program.days.any { it.exerciseIds.isNotEmpty() }) {
+                    TouchButton("Log a missed day", outline = true) { missed = true }
+                }
+                if (missed && program != null) {
+                    MissedDaySheet(
+                        program = program,
+                        queuedDayId = day?.id,
+                        onDismiss = { missed = false },
+                        onStart = { date, dayId ->
+                            missed = false
+                            vm.startPastSession(date, dayId) { started ->
+                                if (started) onStart() else vm.note("Add exercises before starting this day.")
+                            }
+                        },
                     )
                 }
                 if (!patrolWarn && day?.lowerBodyHeavy == true) {

@@ -10,6 +10,7 @@ import com.shiftiron.app.domain.intensityGuidance
 import com.shiftiron.app.domain.parseShiftType
 import com.shiftiron.app.domain.mapBlock
 import com.shiftiron.app.domain.nowIso
+import com.shiftiron.app.domain.parseSessionDate
 import com.shiftiron.app.domain.previousTopSet
 import com.shiftiron.app.domain.todayIso
 import com.shiftiron.app.domain.uid
@@ -154,20 +155,24 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
         }
     }
 
-    suspend fun startSession(): String? {
+    suspend fun startSession(date: String = todayIso(), dayId: String? = null): String? {
+        val iso = parseSessionDate(date) ?: return null
+        val explicit = dayId != null || iso != todayIso()
         var created: String? = null
-        val fuelToday = db.fuel().forDate(todayIso())?.toModel()
+        val fuel = db.fuel().forDate(iso)?.toModel()
         edit { current ->
-            val trimAccessory = intensityGuidance(fuelToday, current.settings.shiftLoad).trimAccessory
-            val existing = current.sessions.find {
-                it.id == current.settings.activeSessionId && !it.completed
-            }
-            if (existing != null) {
-                created = existing.id
-                return@edit current
+            val trimAccessory = intensityGuidance(fuel, current.settings.shiftLoad).trimAccessory
+            if (!explicit) {
+                val existing = current.sessions.find {
+                    it.id == current.settings.activeSessionId && !it.completed
+                }
+                if (existing != null) {
+                    created = existing.id
+                    return@edit current
+                }
             }
             val program = current.programs.find { it.id == current.settings.activeProgramId }
-            val day = dayAt(program)
+            val day = if (dayId == null) dayAt(program) else program?.days?.find { it.id == dayId }
             if (program == null || day == null || day.exerciseIds.isEmpty()) return@edit current
             val session = Session(
                 id = uid("ses"),
@@ -175,7 +180,7 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
                 programName = program.name,
                 dayId = day.id,
                 dayName = day.name,
-                date = todayIso(),
+                date = iso,
                 shiftLoad = current.settings.shiftLoad,
                 startedAt = nowIso(),
                 finishedAt = null,
