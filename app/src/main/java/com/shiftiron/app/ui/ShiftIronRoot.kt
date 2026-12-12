@@ -1,6 +1,15 @@
 package com.shiftiron.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -22,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,7 +67,11 @@ fun ShiftIronRoot(vm: ShiftIronViewModel) {
         containerColor = ShiftColors.Obsidian,
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            if (tab) {
+            AnimatedVisibility(
+                visible = tab,
+                enter = fadeIn(tween(Motion.Screen)) + slideInVertically(tween(Motion.Screen)) { it / 2 },
+                exit = fadeOut(tween(Motion.Fade)) + slideOutVertically(tween(Motion.Fade)) { it / 2 },
+            ) {
                 NavigationBar(containerColor = ShiftColors.Charcoal) {
                     Tab("Today", Icons.Filled.Home, route is Route.Today) { stack = listOf(Route.Today) }
                     Tab("Plans", Icons.Filled.DateRange, route is Route.Programs) { stack = listOf(Route.Programs) }
@@ -68,57 +82,79 @@ fun ShiftIronRoot(vm: ShiftIronViewModel) {
         },
     ) { padding ->
         Box(Modifier.padding(padding).padding(horizontal = 16.dp)) {
-            if (!state.ready) {
-                Text("Opening the log", modifier = Modifier.padding(top = 48.dp))
-            } else {
-                when (val current = route) {
-                    Route.Today -> TodayScreen(
-                        state,
-                        vm,
-                        onStart = { stack = stack + Route.Workout },
-                        onPlans = { stack = stack + Route.Programs },
-                    )
-                    Route.Workout -> WorkoutScreen(state, vm) { stack = listOf(Route.Today) }
-                    Route.Programs -> ProgramsScreen(
-                        state,
-                        vm,
-                        onOpen = { stack = stack + Route.Editor(it) },
-                        onExercise = { stack = stack + Route.Library },
-                    )
-                    is Route.Editor -> ProgramEditorScreen(
-                        current.id,
-                        state,
-                        vm,
-                        onExercise = { exerciseId, dayId ->
-                            stack = stack + Route.Exercise(exerciseId, current.id, dayId)
+            AnimatedContent(
+                targetState = state.ready,
+                transitionSpec = { screenMove(push = true, tabs = true) },
+                label = "ready",
+            ) { ready ->
+                if (!ready) {
+                    Text("Opening the log", modifier = Modifier.padding(top = 48.dp))
+                } else {
+                    val screen = Screen(route, stack.size)
+                    AnimatedContent(
+                        targetState = screen,
+                        contentKey = { it.route },
+                        transitionSpec = {
+                            val tabs = initialState.route.isTab && targetState.route.isTab && initialState.depth == targetState.depth
+                            screenMove(push = targetState.depth > initialState.depth, tabs = tabs)
                         },
-                        onBack = { stack = stack.dropLast(1) },
-                    )
-                    is Route.Exercise -> ExerciseScreen(
-                        current.id,
-                        current.dayId,
-                        current.programId,
-                        state,
-                        vm,
-                        onBack = { stack = stack.dropLast(1) },
-                    )
-                    Route.Library -> ExerciseLibraryScreen(
-                        state,
-                        onOpen = { stack = stack + Route.Exercise(it, null, null) },
-                        onCreate = { stack = stack + Route.Exercise(null, null, null) },
-                        onBack = { stack = stack.dropLast(1) },
-                    )
-                    Route.History -> HistoryScreen(state, vm) { id ->
-                        vm.resumeSession(id) { opened ->
-                            if (opened) stack = listOf(Route.Today, Route.Workout)
+                        label = "screen",
+                    ) { frame ->
+                        when (val current = frame.route) {
+                            Route.Today -> TodayScreen(
+                                state,
+                                vm,
+                                onStart = { stack = stack + Route.Workout },
+                                onPlans = { stack = stack + Route.Programs },
+                            )
+                            Route.Workout -> WorkoutScreen(state, vm) { stack = listOf(Route.Today) }
+                            Route.Programs -> ProgramsScreen(
+                                state,
+                                vm,
+                                onOpen = { stack = stack + Route.Editor(it) },
+                                onExercise = { stack = stack + Route.Library },
+                            )
+                            is Route.Editor -> ProgramEditorScreen(
+                                current.id,
+                                state,
+                                vm,
+                                onExercise = { exerciseId, dayId ->
+                                    stack = stack + Route.Exercise(exerciseId, current.id, dayId)
+                                },
+                                onBack = { stack = stack.dropLast(1) },
+                            )
+                            is Route.Exercise -> ExerciseScreen(
+                                current.id,
+                                current.dayId,
+                                current.programId,
+                                state,
+                                vm,
+                                onBack = { stack = stack.dropLast(1) },
+                            )
+                            Route.Library -> ExerciseLibraryScreen(
+                                state,
+                                onOpen = { stack = stack + Route.Exercise(it, null, null) },
+                                onCreate = { stack = stack + Route.Exercise(null, null, null) },
+                                onBack = { stack = stack.dropLast(1) },
+                            )
+                            Route.History -> HistoryScreen(state, vm) { id ->
+                                vm.resumeSession(id) { opened ->
+                                    if (opened) stack = listOf(Route.Today, Route.Workout)
+                                }
+                            }
+                            Route.Settings -> SettingsScreen(state, vm)
                         }
                     }
-                    Route.Settings -> SettingsScreen(state, vm)
                 }
             }
         }
     }
 }
+
+private data class Screen(val route: Route, val depth: Int)
+
+private val Route.isTab: Boolean
+    get() = this is Route.Today || this is Route.Programs || this is Route.History || this is Route.Settings
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.Tab(
@@ -127,10 +163,27 @@ private fun androidx.compose.foundation.layout.RowScope.Tab(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.94f,
+        animationSpec = tween(Motion.Status),
+        label = "tab",
+    )
     NavigationBarItem(
         selected = selected,
         onClick = onClick,
-        icon = { Icon(icon, contentDescription = label) },
+        icon = {
+            Icon(
+                icon,
+                contentDescription = label,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                },
+            )
+        },
         label = { Text(label) },
+        interactionSource = interaction,
+        modifier = Modifier.tapScale(interaction = interaction),
     )
 }

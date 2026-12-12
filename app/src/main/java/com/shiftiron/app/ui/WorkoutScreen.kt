@@ -1,5 +1,12 @@
 package com.shiftiron.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,12 +69,14 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
     var howToId by remember { mutableStateOf<String?>(null) }
     var popup by remember { mutableStateOf<WorkoutPopup?>(null) }
     var remaining by remember { mutableIntStateOf(0) }
+    var restSpan by remember { mutableIntStateOf(1) }
     LaunchedEffect(restUntil) {
         val until = restUntil
         if (until == null) {
             remaining = 0
             return@LaunchedEffect
         }
+        restSpan = ((until - System.currentTimeMillis()) / 1000).toInt().coerceAtLeast(1)
         while (true) {
             val left = ((until - System.currentTimeMillis()) / 1000).toInt()
             remaining = left.coerceAtLeast(0)
@@ -73,6 +84,11 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
             delay(200)
         }
     }
+    val restProgress by animateFloatAsState(
+        targetValue = if (remaining <= 0) 0f else remaining / restSpan.toFloat(),
+        animationSpec = tween(Motion.Status),
+        label = "rest",
+    )
     if (session == null) {
         Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("No session open", fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
@@ -96,7 +112,7 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
         Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
+        MotionText(
             "${session.programName.uppercase()} · $doneSets/$totalSets SETS",
             color = ShiftColors.Cyan,
             fontSize = 11.sp,
@@ -127,10 +143,20 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
                 popup = WorkoutPopup.Fuel
             }
         }
-        if (remaining > 0) {
+        AnimatedVisibility(
+            visible = remaining > 0,
+            enter = fadeIn(tween(Motion.Status)),
+            exit = fadeOut(tween(Motion.Fade)),
+        ) {
             SectionCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Rest ${formatMinutes(remaining)}", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = ShiftColors.Cyan)
+                    LinearProgressIndicator(
+                        progress = { restProgress.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = ShiftColors.Cyan,
+                        trackColor = ShiftColors.Secondary,
+                    )
                     Text("A buzz and a tone play when this hits zero.", color = ShiftColors.Muted)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TouchButton("+15s", Modifier.weight(1f), outline = true) {
@@ -143,6 +169,7 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
         }
         SamsungHealthLine(session.id)
         session.exercises.forEach { block ->
+            key(block.exerciseId) {
             val template = state.exercise(block.exerciseId)
             val open = openId == block.exerciseId
             val exerciseName = template?.name ?: block.name
@@ -163,21 +190,32 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
                             Text(exerciseName, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                             if (previousText != null) Text(previousText, color = ShiftColors.Steel)
                         }
-                        Text(
+                        MotionText(
                             "${block.sets.count { it.completed }}/${block.sets.size}",
                             color = ShiftColors.Cyan,
                         )
                     }
+                    val rest = restSecondsFor(
+                        exerciseName,
+                        template?.equipment ?: "",
+                        template?.restSeconds ?: state.settings.restSeconds,
+                        state.fuelToday,
+                        shift,
+                    )
                     if (open) {
+                        FadeIn {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            val howToPress = remember { MutableInteractionSource() }
+                            val cuePress = remember { MutableInteractionSource() }
                             TextButton(
                                 onClick = {
                                     popup = null
                                     pickingDate = false
                                     howToId = block.exerciseId
                                 },
+                                interactionSource = howToPress,
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                modifier = Modifier.heightIn(min = 48.dp),
+                                modifier = Modifier.heightIn(min = 48.dp).tapScale(interaction = howToPress),
                             ) { Text("How to") }
                             TextButton(
                                 onClick = {
@@ -185,21 +223,16 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
                                     pickingDate = false
                                     popup = WorkoutPopup.Cues(block.exerciseId)
                                 },
+                                interactionSource = cuePress,
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                modifier = Modifier.heightIn(min = 48.dp),
+                                modifier = Modifier.heightIn(min = 48.dp).tapScale(interaction = cuePress),
                             ) { Text(if (warmup != null) "Warm-up" else "Cues") }
                         }
-                        val rest = restSecondsFor(
-                            exerciseName,
-                            template?.equipment ?: "",
-                            template?.restSeconds ?: state.settings.restSeconds,
-                            state.fuelToday,
-                            shift,
-                        )
                         Text(
                             template?.let { "${it.repRange} · rest ${rest}s" } ?: "Custom · rest ${rest}s",
                             color = ShiftColors.Muted,
                         )
+                        }
                         if (current == null) {
                             Text("No sets yet.", color = ShiftColors.Muted)
                         } else {
@@ -229,14 +262,21 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
                     }
                 }
             }
+            }
         }
         TouchButton("Finish session") {
             vm.completeSession(session.id)
             vm.setRestUntil(null)
             onDone()
         }
-        if (confirmDiscard) {
+        AnimatedVisibility(
+            visible = confirmDiscard,
+            enter = fadeIn(tween(Motion.Status)),
+            exit = fadeOut(tween(Motion.Fade)),
+        ) {
             Text("Discard this session? Logged sets from tonight are removed. Older history stays.")
+        }
+        if (confirmDiscard) {
             TouchButton("Discard", outline = true) {
                 vm.discardSession(session.id)
                 vm.setRestUntil(null)
@@ -361,8 +401,17 @@ private fun SetRow(
     onLog: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val statusColor by animateColorAsState(
+        targetValue = if (set.completed) ShiftColors.Cyan else ShiftColors.Ink,
+        animationSpec = tween(Motion.Status),
+        label = "set",
+    )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Set ${index + 1}${if (set.completed) " · logged" else ""}", fontWeight = FontWeight.SemiBold, color = if (set.completed) ShiftColors.Cyan else ShiftColors.Ink)
+        Text(
+            "Set ${index + 1}${if (set.completed) " · logged" else ""}",
+            fontWeight = FontWeight.SemiBold,
+            color = statusColor,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumberField("Weight", set.weight, set.id, onWeight, Modifier.weight(1f))
             NumberField("Reps", set.reps, set.id, onReps, Modifier.weight(1f))
@@ -370,10 +419,10 @@ private fun SetRow(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(0, 1, 2, 3, 4).forEach { value ->
                 val selected = set.rir == value
-                androidx.compose.material3.FilterChip(
+                PressChip(
+                    label = "$value",
                     selected = selected,
                     onClick = { onRir(if (selected) null else value) },
-                    label = { Text("$value") },
                     modifier = Modifier.heightIn(min = 48.dp),
                 )
             }

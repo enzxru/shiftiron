@@ -1,5 +1,6 @@
 package com.shiftiron.app.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -86,8 +86,10 @@ fun MissedDaySheet(
     var picking by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberShiftSheetState(),
         containerColor = ShiftColors.Charcoal,
     ) {
+        FadeIn {
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
@@ -100,7 +102,7 @@ fun MissedDaySheet(
                 "Starts that plan day on the date you pick. Sessions already in the log stay as they are.",
                 color = ShiftColors.Muted,
             )
-            Text(formatShortDate(date.toString()), fontSize = 20.sp)
+            MotionText(formatShortDate(date.toString()), fontSize = 20.sp)
             TouchButton("Change date", outline = true) { picking = true }
             program.days.forEach { day ->
                 val queued = day.id == queuedDayId
@@ -125,6 +127,7 @@ fun MissedDaySheet(
                 onStart(date.toString(), chosen)
             }
         }
+        }
     }
     if (picking) {
         SessionDateDialog(
@@ -146,17 +149,18 @@ private fun DayChoice(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     val label = @Composable {
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             Text(name)
             Text(detail, fontSize = 13.sp, color = if (selected) ShiftColors.OnCyan else ShiftColors.Steel)
         }
     }
-    val modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+    val modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).tapScale(enabled, interaction)
     if (selected) {
-        Button(onClick = onClick, enabled = enabled, modifier = modifier, content = { label() })
+        Button(onClick = onClick, enabled = enabled, modifier = modifier, interactionSource = interaction, content = { label() })
     } else {
-        OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier, content = { label() })
+        OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier, interactionSource = interaction, content = { label() })
     }
 }
 
@@ -199,10 +203,10 @@ private fun ShiftChoice(
     modifier: Modifier,
     onShift: (String) -> Unit,
 ) {
-    FilterChip(
+    PressChip(
+        label = label,
         selected = selected == value,
         onClick = { onShift(value) },
-        label = { Text(label, maxLines = 2) },
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
     )
 }

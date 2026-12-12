@@ -1,5 +1,9 @@
 package com.shiftiron.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,7 +66,7 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
                 Text("MAIN LINE · PAOLI", color = ShiftColors.Cyan, fontSize = 11.sp, letterSpacing = 1.5.sp)
                 Text("ShiftIron", fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
             }
-            Text(clock, color = ShiftColors.Steel)
+            MotionText(clock, color = ShiftColors.Steel)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TouchButton("Shift · ${shiftChoiceLabel(shift)}", Modifier.weight(1f), outline = true) {
@@ -78,7 +82,7 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("UP NEXT", color = ShiftColors.Steel, fontSize = 11.sp, letterSpacing = 1.2.sp)
                 if (program != null && day != null) {
-                    Text(day.name, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                    MotionText(day.name, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
                     Text("${program.name} · ${day.focus}", color = ShiftColors.Muted)
                     Text(
                         "${day.exerciseIds.size} exercises · ${if (day.lowerBodyHeavy) "Heavy lower" else "Upper or lighter"} · ${shiftChoiceLabel(shift)}",
@@ -88,14 +92,20 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
                     Text("No day queued", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                     Text("The active plan is empty or archived. Open Plans and switch one on.", color = ShiftColors.Muted)
                 }
-                if (patrolWarn) {
-                    Text(
-                        "Vehicle patrol already put ~10,000 steps on the legs. This is a heavy lower day. Defer it, or train it and keep 2 reps in reserve.",
-                        color = ShiftColors.Warn,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TouchButton("Defer tonight", Modifier.weight(1f)) { vm.deferHeavyDay() }
-                        TouchButton("Train it", Modifier.weight(1f), outline = true) { vm.dismissPatrol() }
+                AnimatedVisibility(
+                    visible = patrolWarn,
+                    enter = fadeIn(tween(Motion.Status)),
+                    exit = fadeOut(tween(Motion.Fade)),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Vehicle patrol already put ~10,000 steps on the legs. This is a heavy lower day. Defer it, or train it and keep 2 reps in reserve.",
+                            color = ShiftColors.Warn,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TouchButton("Defer tonight", Modifier.weight(1f)) { vm.deferHeavyDay() }
+                            TouchButton("Train it", Modifier.weight(1f), outline = true) { vm.dismissPatrol() }
+                        }
                     }
                 }
                 var missed by remember { mutableStateOf(false) }

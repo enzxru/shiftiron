@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -109,20 +108,20 @@ fun ExerciseScreen(
         Text("Muscles", color = ShiftColors.Steel)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MUSCLES.forEach { muscle ->
-                FilterChip(
+                PressChip(
+                    label = MUSCLE_LABEL[muscle] ?: muscle,
                     selected = muscle in muscles,
                     onClick = {
                         muscles = if (muscle in muscles) muscles - muscle else muscles + muscle
                     },
-                    label = { Text(MUSCLE_LABEL[muscle] ?: muscle) },
                 )
             }
         }
         OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(repRange, { repRange = it }, label = { Text("Rep range") }, modifier = Modifier.fillMaxWidth())
-        Text("Sets $sets", fontWeight = FontWeight.SemiBold)
+        MotionText("Sets $sets", fontWeight = FontWeight.SemiBold)
         RowSteppers({ if (sets > 1) sets -= 1 }, { if (sets < 8) sets += 1 })
-        Text("Rest ${rest}s", fontWeight = FontWeight.SemiBold)
+        MotionText("Rest ${rest}s", fontWeight = FontWeight.SemiBold)
         RowSteppers({ rest = (rest - 15).coerceAtLeast(15) }, { rest = (rest + 15).coerceAtMost(600) })
         TouchButton(if (load == "bodyweight") "Bodyweight" else "Loaded", outline = true) {
             load = if (load == "bodyweight") "weight" else "bodyweight"
