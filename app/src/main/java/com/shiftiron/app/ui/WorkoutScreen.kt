@@ -33,7 +33,6 @@ import com.shiftiron.app.data.ImageStore
 import com.shiftiron.app.domain.formatMinutes
 import com.shiftiron.app.domain.formatSetLoad
 import com.shiftiron.app.domain.formatShortDate
-import com.shiftiron.app.domain.shiftLabel
 import com.shiftiron.app.domain.previousTopSet
 import com.shiftiron.app.domain.restSecondsFor
 import com.shiftiron.app.domain.warmupNote
@@ -82,7 +81,6 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
     }
     var confirmDiscard by remember { mutableStateOf(false) }
     var pickingDate by remember { mutableStateOf(false) }
-    var pickingShift by remember { mutableStateOf(false) }
     val shift = session.shiftLoad
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
@@ -96,9 +94,8 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
         )
         Text(session.dayName, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
         Text(formatShortDate(session.date), color = ShiftColors.Steel, fontSize = 18.sp)
-        Text(shiftLabel(shift), color = ShiftColors.Muted)
         QuietButton("Change date") { pickingDate = true }
-        QuietButton("Change shift") { pickingShift = true }
+        SessionShiftChoices(shift) { vm.changeSessionShift(session.id, it) }
         Text("Leave 1–2 RIR. Fat hard stop 85 g after you eat.", color = ShiftColors.Muted)
         IntensityBanner(state.fuelToday, shift)
         if (remaining > 0) {
@@ -197,16 +194,6 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
         } else {
             QuietButton("Discard session") { confirmDiscard = true }
         }
-    }
-    if (pickingShift) {
-        SessionShiftSheet(
-            current = shift,
-            onDismiss = { pickingShift = false },
-            onShift = { chosen ->
-                vm.changeSessionShift(session.id, chosen)
-                pickingShift = false
-            },
-        )
     }
     if (pickingDate) {
         val initial = runCatching { LocalDate.parse(session.date.take(10)) }.getOrDefault(LocalDate.now())

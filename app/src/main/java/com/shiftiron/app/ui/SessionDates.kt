@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.sp
 import com.shiftiron.app.domain.ShiftMode
 import com.shiftiron.app.domain.formatShortDate
 import com.shiftiron.app.domain.normalizeShift
-import com.shiftiron.app.domain.shiftLabel
 import com.shiftiron.app.model.Program
 import com.shiftiron.app.ui.theme.ShiftColors
 import java.time.Instant
@@ -159,36 +158,17 @@ private fun DayChoice(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SessionShiftSheet(
-    current: String,
-    onDismiss: () -> Unit,
-    onShift: (String) -> Unit,
-) {
+fun SessionShiftChoices(current: String, onShift: (String) -> Unit) {
     val selected = normalizeShift(current)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = ShiftColors.Charcoal,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("Shift for this session", fontSize = 22.sp)
-            Text(shiftLabel(selected), color = ShiftColors.Steel)
-            Text(
-                "This session only. Tonight's intensity follows this shift.",
-                color = ShiftColors.Muted,
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShiftChoice("Day Off", ShiftMode.DAY_OFF, selected, Modifier.weight(1f), onShift)
-                ShiftChoice("Control Center", ShiftMode.CONTROL_CENTER, selected, Modifier.weight(1f), onShift)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShiftChoice("5k Tour", ShiftMode.INTERIOR_TOUR, selected, Modifier.weight(1f), onShift)
-                ShiftChoice("10k Patrol", ShiftMode.VEHICLE_PATROL, selected, Modifier.weight(1f), onShift)
-            }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ShiftChoice("Day Off", ShiftMode.DAY_OFF, selected, Modifier.weight(1f), onShift)
+            ShiftChoice("Control Center", ShiftMode.CONTROL_CENTER, selected, Modifier.weight(1f), onShift)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ShiftChoice("5k Tour", ShiftMode.INTERIOR_TOUR, selected, Modifier.weight(1f), onShift)
+            ShiftChoice("10k Patrol", ShiftMode.VEHICLE_PATROL, selected, Modifier.weight(1f), onShift)
         }
     }
 }
@@ -204,8 +184,8 @@ private fun ShiftChoice(
     FilterChip(
         selected = selected == value,
         onClick = { onShift(value) },
-        label = { Text(label, maxLines = 1) },
-        modifier = modifier.heightIn(min = 48.dp),
+        label = { Text(label, maxLines = 2) },
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
     )
 }
 

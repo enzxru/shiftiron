@@ -28,7 +28,6 @@ import java.time.LocalDate
 fun HistoryScreen(state: AppState, vm: ShiftIronViewModel, onOpen: (String) -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Session?>(null) }
-    var shifting by remember { mutableStateOf<Session?>(null) }
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -39,17 +38,6 @@ fun HistoryScreen(state: AppState, vm: ShiftIronViewModel, onOpen: (String) -> U
             "Finished sessions stay here when you archive, switch, or duplicate a program. Change a date without touching the sets.",
             color = ShiftColors.Muted,
         )
-        val shiftingSession = shifting
-        if (shiftingSession != null) {
-            SessionShiftSheet(
-                current = shiftingSession.shiftLoad,
-                onDismiss = { shifting = null },
-                onShift = { chosen ->
-                    vm.changeSessionShift(shiftingSession.id, chosen)
-                    shifting = null
-                },
-            )
-        }
         val editingSession = editing
         if (editingSession != null) {
             val initial = runCatching { LocalDate.parse(editingSession.date.take(10)) }.getOrDefault(LocalDate.now())
@@ -86,7 +74,7 @@ fun HistoryScreen(state: AppState, vm: ShiftIronViewModel, onOpen: (String) -> U
                         TouchButton("Open", outline = true) { onOpen(session.id) }
                     }
                     TouchButton("Change date", outline = true) { editing = session }
-                    TouchButton("Change shift", outline = true) { shifting = session }
+                    SessionShiftChoices(session.shiftLoad) { vm.changeSessionShift(session.id, it) }
                     QuietButton(if (open == session.id) "Hide" else "Sets") {
                         open = if (open == session.id) null else session.id
                     }
