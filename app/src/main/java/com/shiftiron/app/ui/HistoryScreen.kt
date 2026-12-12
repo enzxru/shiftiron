@@ -1,5 +1,10 @@
 package com.shiftiron.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -8,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,6 +64,7 @@ fun HistoryScreen(state: AppState, vm: ShiftIronViewModel, onOpen: (String) -> U
         state.sessions
             .sortedWith(compareByDescending<Session> { it.date }.thenByDescending { it.startedAt })
             .forEach { session ->
+            key(session.id) {
             val volume = sessionVolume(session)
             SectionCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -66,9 +73,14 @@ fun HistoryScreen(state: AppState, vm: ShiftIronViewModel, onOpen: (String) -> U
                         "${formatShortDate(session.date)} · ${session.programName} · ${shiftLabel(session.shiftLoad)}",
                         color = ShiftColors.Muted,
                     )
-                    Text(
+                    val statusColor by animateColorAsState(
+                        targetValue = if (session.completed) ShiftColors.Steel else ShiftColors.Cyan,
+                        animationSpec = tween(Motion.Status),
+                        label = "session",
+                    )
+                    MotionText(
                         if (session.completed) "${trimNumber(volume)} lb volume" else "In progress",
-                        color = if (session.completed) ShiftColors.Steel else ShiftColors.Cyan,
+                        color = statusColor,
                     )
                     if (!session.completed) {
                         TouchButton("Open", outline = true) { onOpen(session.id) }
@@ -78,19 +90,26 @@ fun HistoryScreen(state: AppState, vm: ShiftIronViewModel, onOpen: (String) -> U
                     QuietButton(if (open == session.id) "Hide" else "Sets") {
                         open = if (open == session.id) null else session.id
                     }
-                    if (open == session.id) {
-                        session.exercises.forEach { block ->
-                            Text(block.name, fontWeight = FontWeight.SemiBold)
-                            block.sets.filter { it.completed }.forEach { set ->
-                                Text(
-                                    "${formatSetLoad(set.weight, set.reps)} · RIR ${set.rir ?: "—"}${if (set.note.isBlank()) "" else " · ${set.note}"}",
-                                    color = ShiftColors.Steel,
-                                )
+                    AnimatedVisibility(
+                        visible = open == session.id,
+                        enter = fadeIn(tween(Motion.Status)),
+                        exit = fadeOut(tween(Motion.Fade)),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            session.exercises.forEach { block ->
+                                Text(block.name, fontWeight = FontWeight.SemiBold)
+                                block.sets.filter { it.completed }.forEach { set ->
+                                    Text(
+                                        "${formatSetLoad(set.weight, set.reps)} · RIR ${set.rir ?: "—"}${if (set.note.isBlank()) "" else " · ${set.note}"}",
+                                        color = ShiftColors.Steel,
+                                    )
+                                }
+                                if (block.note.isNotBlank()) Text(block.note, color = ShiftColors.Muted)
                             }
-                            if (block.note.isNotBlank()) Text(block.note, color = ShiftColors.Muted)
                         }
                     }
                 }
+            }
             }
         }
     }

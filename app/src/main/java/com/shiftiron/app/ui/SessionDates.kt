@@ -1,5 +1,6 @@
 package com.shiftiron.app.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,11 +25,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shiftiron.app.domain.ShiftMode
 import com.shiftiron.app.domain.formatShortDate
 import com.shiftiron.app.domain.normalizeShift
+import com.shiftiron.app.domain.shiftLabel
 import com.shiftiron.app.model.Program
 import com.shiftiron.app.ui.theme.ShiftColors
 import java.time.Instant
@@ -84,8 +86,10 @@ fun MissedDaySheet(
     var picking by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberShiftSheetState(),
         containerColor = ShiftColors.Charcoal,
     ) {
+        FadeIn {
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
@@ -98,7 +102,7 @@ fun MissedDaySheet(
                 "Starts that plan day on the date you pick. Sessions already in the log stay as they are.",
                 color = ShiftColors.Muted,
             )
-            Text(formatShortDate(date.toString()), fontSize = 20.sp)
+            MotionText(formatShortDate(date.toString()), fontSize = 20.sp)
             TouchButton("Change date", outline = true) { picking = true }
             program.days.forEach { day ->
                 val queued = day.id == queuedDayId
@@ -123,6 +127,7 @@ fun MissedDaySheet(
                 onStart(date.toString(), chosen)
             }
         }
+        }
     }
     if (picking) {
         SessionDateDialog(
@@ -144,17 +149,34 @@ private fun DayChoice(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     val label = @Composable {
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             Text(name)
             Text(detail, fontSize = 13.sp, color = if (selected) ShiftColors.OnCyan else ShiftColors.Steel)
         }
     }
-    val modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+    val modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).tapScale(enabled, interaction)
     if (selected) {
-        Button(onClick = onClick, enabled = enabled, modifier = modifier, content = { label() })
+        Button(onClick = onClick, enabled = enabled, modifier = modifier, interactionSource = interaction, content = { label() })
     } else {
-        OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier, content = { label() })
+        OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier, interactionSource = interaction, content = { label() })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ShiftSheet(
+    current: String,
+    detail: String,
+    onShift: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DetailSheet(onDismiss = onDismiss) {
+        Text("Shift", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Text(detail, color = ShiftColors.Muted)
+        Text(shiftLabel(current), color = ShiftColors.Steel)
+        SessionShiftChoices(current, onShift)
     }
 }
 
@@ -181,10 +203,10 @@ private fun ShiftChoice(
     modifier: Modifier,
     onShift: (String) -> Unit,
 ) {
-    FilterChip(
+    PressChip(
+        label = label,
         selected = selected == value,
         onClick = { onShift(value) },
-        label = { Text(label, maxLines = 2) },
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
     )
 }

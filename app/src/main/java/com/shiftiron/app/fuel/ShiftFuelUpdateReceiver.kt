@@ -26,9 +26,18 @@ class ShiftFuelUpdateReceiver : BroadcastReceiver() {
         thread(name = "shiftfuel-update", isDaemon = true) {
             try {
                 runBlocking(Dispatchers.IO) {
+                    val receivedAt = System.currentTimeMillis()
+                    val day = update.day.copy(
+                        receivedAtEpoch = receivedAt,
+                        receivedCalories = update.day.caloriesConsumed,
+                        receivedProtein = update.day.proteinG,
+                        receivedCarbs = update.day.carbsG,
+                        receivedFat = update.day.fatG,
+                    )
                     val repo = Repository(app, ShiftIronDatabase.get(app))
-                    repo.saveFuel(update.day)
-                    repo.applyBroadcastShift(update.day.date, update.day.stepsToday, update.explicitShift)
+                    repo.saveFuel(day)
+                    acknowledge(app, day.date, receivedAt)
+                    repo.applyBroadcastShift(day.date, day.stepsToday, update.explicitShift)
                 }
             } finally {
                 pending.finish()
@@ -38,6 +47,16 @@ class ShiftFuelUpdateReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION = "com.vesperasoftworks.ACTION_SHIFT_FUEL_UPDATE"
+        const val ACK = "com.vesperasoftworks.ACTION_SHIFT_FUEL_ACK"
+        private const val SHIFT_FUEL_PACKAGE = "com.shiftfuel.app"
+
+        fun acknowledge(context: Context, date: String, receivedAtEpoch: Long) {
+            val intent = Intent(ACK)
+            intent.setPackage(SHIFT_FUEL_PACKAGE)
+            intent.putExtra("date", date)
+            intent.putExtra("received_at_epoch", receivedAtEpoch)
+            context.sendBroadcast(intent)
+        }
 
         private val extras = listOf(
             "date",

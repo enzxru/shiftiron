@@ -1,5 +1,13 @@
 package com.shiftiron.app.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -34,10 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shiftiron.app.domain.Intensity
-import com.shiftiron.app.domain.ShiftMode
 import com.shiftiron.app.domain.intensityGuidance
-import com.shiftiron.app.domain.normalizeShift
-import com.shiftiron.app.domain.shiftLabel
 import com.shiftiron.app.domain.todayIso
 import com.shiftiron.app.model.FuelDay
 import com.shiftiron.app.model.FuelTargets
@@ -55,17 +59,33 @@ fun TouchButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val mod = modifier.fillMaxWidth().heightIn(min = 56.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val mod = modifier.fillMaxWidth().heightIn(min = 56.dp).tapScale(enabled, interaction)
     if (outline) {
-        OutlinedButton(onClick = onClick, modifier = mod, enabled = enabled) { Text(text) }
+        OutlinedButton(
+            onClick = onClick,
+            modifier = mod,
+            enabled = enabled,
+            interactionSource = interaction,
+        ) { MotionLabel(text) }
     } else {
-        Button(onClick = onClick, modifier = mod, enabled = enabled) { Text(text) }
+        Button(
+            onClick = onClick,
+            modifier = mod,
+            enabled = enabled,
+            interactionSource = interaction,
+        ) { MotionLabel(text) }
     }
 }
 
 @Composable
 fun QuietButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp)) { Text(text) }
+    val interaction = remember { MutableInteractionSource() }
+    TextButton(
+        onClick = onClick,
+        interactionSource = interaction,
+        modifier = modifier.heightIn(min = 48.dp).tapScale(interaction = interaction),
+    ) { MotionLabel(text) }
 }
 
 @Composable
@@ -110,8 +130,10 @@ fun HowToSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberShiftSheetState(),
         containerColor = ShiftColors.Charcoal,
     ) {
+        FadeIn {
         HowToContent(
             name = name,
             equipment = equipment,
@@ -124,6 +146,29 @@ fun HowToSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
         )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DetailSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberShiftSheetState(),
+        containerColor = ShiftColors.Charcoal,
+    ) {
+        FadeIn {
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                content()
+            }
+        }
     }
 }
 
@@ -137,123 +182,162 @@ fun SectionCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun IntensityBanner(fuel: FuelDay?, shift: String) {
+fun IntensitySheet(fuel: FuelDay?, shift: String, onDismiss: () -> Unit) {
     val guidance = intensityGuidance(fuel, shift)
-    val accent = when (guidance.intensity) {
-        Intensity.Push -> ShiftColors.Cyan
-        Intensity.Controlled -> ShiftColors.Steel
-        Intensity.Gi -> ShiftColors.Warn
-    }
-    SectionCard {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val accent by animateColorAsState(
+        targetValue = when (guidance.intensity) {
+            Intensity.Push -> ShiftColors.Cyan
+            Intensity.Controlled -> ShiftColors.Steel
+            Intensity.Gi -> ShiftColors.Warn
+        },
+        animationSpec = tween(Motion.Status),
+        label = "intensity",
+    )
+    DetailSheet(onDismiss = onDismiss) {
+        Text(
+            "Tonight's intensity",
+            color = accent,
+            fontSize = 12.sp,
+            letterSpacing = 1.1.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(guidance.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = accent)
+        Text(guidance.body, color = ShiftColors.Ink)
+        if (fuel == null) {
             Text(
-                "TONIGHT'S TRAINING INTENSITY GUIDANCE",
-                color = accent,
-                fontSize = 11.sp,
-                letterSpacing = 1.1.sp,
-                fontWeight = FontWeight.SemiBold,
+                "No ShiftFuel update today. The shift profile still applies. Enter macros when you have them.",
+                color = ShiftColors.Muted,
             )
-            Text(guidance.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = accent)
-            Text(guidance.body, color = ShiftColors.Ink)
-            if (fuel == null) {
+        }
+    }
+}
+
+@Composable
+private fun MealReceipt(today: FuelDay?) {
+    val meal = today?.takeIf { it.receivedAtEpoch > 0L }
+    AnimatedContent(
+        targetState = meal,
+        contentKey = { it?.receivedAtEpoch to it?.receivedCalories to it?.receivedProtein to it?.receivedCarbs to it?.receivedFat },
+        transitionSpec = { statusMove() },
+        label = "meal",
+    ) { received ->
+        if (received == null) {
+            Text("No meal received yet", color = ShiftColors.Muted)
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Last meal from ShiftFuel", fontWeight = FontWeight.SemiBold)
                 Text(
-                    "No ShiftFuel update today. The shift profile still applies. Enter macros when you have them.",
-                    color = ShiftColors.Muted,
+                    "${formatEpoch(received.receivedAtEpoch)} · ${formatCount(received.receivedCalories)} kcal · ${received.receivedProtein} g protein · ${received.receivedCarbs} g carbs · ${received.receivedFat} g fat",
+                    color = ShiftColors.Steel,
                 )
             }
         }
     }
 }
 
+fun fuelButtonLabel(today: FuelDay?): String {
+    if (today == null) return "Fuel"
+    return "Fuel · ${formatCount(today.caloriesConsumed)} kcal"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShiftFuelCard(today: FuelDay?, shift: String, onSave: (FuelDay) -> Unit, onShift: (String) -> Unit) {
+fun FuelSheet(today: FuelDay?, onSave: (FuelDay) -> Unit, onDismiss: () -> Unit) {
     val ceiling = today?.calorieCeiling?.takeIf { it > 0 } ?: FuelTargets.KCAL
     val cap = today?.fatHardCapG?.takeIf { it > 0 } ?: FuelTargets.FAT_GUARDRAIL
     var editing by remember(today?.date, today?.updatedAtEpoch, today?.source) { mutableStateOf(false) }
-    val selected = normalizeShift(shift)
-    SectionCard {
-        Column(Modifier.padding(16.dp)) {
-            Text("READINESS", color = ShiftColors.Steel, fontSize = 11.sp, letterSpacing = 1.1.sp, fontWeight = FontWeight.SemiBold)
-            Text(shiftLabel(selected), color = ShiftColors.Muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShiftChip("Day Off", ShiftMode.DAY_OFF, selected, Modifier.weight(1f), onShift)
-                ShiftChip("Control Center", ShiftMode.CONTROL_CENTER, selected, Modifier.weight(1f), onShift)
-            }
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShiftChip("5k Tour", ShiftMode.INTERIOR_TOUR, selected, Modifier.weight(1f), onShift)
-                ShiftChip("10k Patrol", ShiftMode.VEHICLE_PATROL, selected, Modifier.weight(1f), onShift)
-            }
-            Row(Modifier.padding(top = 16.dp)) {
-                Text(
-                    "SHIFTFUEL",
-                    color = ShiftColors.Steel,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                Text("$ceiling kcal ceiling")
-            }
-            if (today == null) {
-                Text(
-                    "No update for ${formatDay(todayIso())}. The plan stays ${FuelTargets.KCAL} kcal, ${FuelTargets.PROTEIN} g protein, ${FuelTargets.CARBS} g carbs, ${FuelTargets.FAT} g fat, hard stop ${FuelTargets.FAT_GUARDRAIL} g.",
-                    color = ShiftColors.Muted,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            } else {
-                Text(
-                    if (today.fromShiftFuel) "From ShiftFuel · ${formatEpoch(today.updatedAtEpoch)}" else "Entered on this phone · ${formatEpoch(today.updatedAtEpoch)}",
-                    color = ShiftColors.Steel,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                Text(
-                    "${formatCount(today.caloriesConsumed)} / ${formatCount(ceiling)} kcal · ${formatCount(today.stepsToday)} steps",
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                LinearProgressIndicator(
-                    progress = { (today.caloriesConsumed / ceiling.toFloat()).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                    color = ShiftColors.Cyan,
-                    trackColor = ShiftColors.Secondary,
-                )
-            }
-            Row(Modifier.padding(top = 12.dp)) {
-                Macro("Protein", if (today == null) "${FuelTargets.PROTEIN} g" else "${today.proteinG} g", Modifier.weight(1f))
-                Macro("Carbs", if (today == null) "${FuelTargets.CARBS} g" else "${today.carbsG} g", Modifier.weight(1f).padding(horizontal = 6.dp))
-                Macro("Fat", if (today == null) "${FuelTargets.FAT} g" else "${today.fatG} g", Modifier.weight(1f))
-            }
-            val fatNow = today?.fatG ?: FuelTargets.FAT
-            val fatColor = if (fatNow > cap) ShiftColors.Danger else if (fatNow > FuelTargets.FAT) ShiftColors.Warn else ShiftColors.Cyan
-            Row(Modifier.padding(top = 12.dp)) {
-                Text("FAT ${if (today == null) "TARGET" else "$fatNow g"}", color = ShiftColors.Muted, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
-                Text("Hard stop $cap g", color = ShiftColors.Warn, style = MaterialTheme.typography.labelSmall)
-            }
+    DetailSheet(onDismiss = onDismiss) {
+        Text("Fuel", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        MealReceipt(today)
+        Row {
+            Text(
+                "SHIFTFUEL",
+                color = ShiftColors.Steel,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            Text("$ceiling kcal ceiling")
+        }
+        if (today == null) {
+            Text(
+                "No update for ${formatDay(todayIso())}. The plan stays ${FuelTargets.KCAL} kcal, ${FuelTargets.PROTEIN} g protein, ${FuelTargets.CARBS} g carbs, ${FuelTargets.FAT} g fat, hard stop ${FuelTargets.FAT_GUARDRAIL} g.",
+                color = ShiftColors.Muted,
+            )
+        } else {
+            MotionText(
+                if (today.fromShiftFuel) "From ShiftFuel · ${formatEpoch(today.updatedAtEpoch)}" else "Entered on this phone · ${formatEpoch(today.updatedAtEpoch)}",
+                color = ShiftColors.Steel,
+            )
+            MotionText(
+                "${formatCount(today.caloriesConsumed)} / ${formatCount(ceiling)} kcal · ${formatCount(today.stepsToday)} steps",
+                fontWeight = FontWeight.SemiBold,
+            )
+            val calorieProgress by animateFloatAsState(
+                targetValue = (today.caloriesConsumed / ceiling.toFloat()).coerceIn(0f, 1f),
+                animationSpec = tween(Motion.Status),
+                label = "calories",
+            )
             LinearProgressIndicator(
-                progress = { (fatNow / cap.toFloat()).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                color = fatColor,
+                progress = { calorieProgress },
+                modifier = Modifier.fillMaxWidth(),
+                color = ShiftColors.Cyan,
                 trackColor = ShiftColors.Secondary,
             )
-            Text(
-                "Late meal stays low-fat: whey isolate, 0% Greek yogurt, rice cakes, cream of rice, banana, applesauce.",
+        }
+        Row {
+            Macro("Protein", if (today == null) "${FuelTargets.PROTEIN} g" else "${today.proteinG} g", Modifier.weight(1f))
+            Macro("Carbs", if (today == null) "${FuelTargets.CARBS} g" else "${today.carbsG} g", Modifier.weight(1f).padding(horizontal = 6.dp))
+            Macro("Fat", if (today == null) "${FuelTargets.FAT} g" else "${today.fatG} g", Modifier.weight(1f))
+        }
+        val fatNow = today?.fatG ?: FuelTargets.FAT
+        val fatColor by animateColorAsState(
+            targetValue = if (fatNow > cap) ShiftColors.Danger else if (fatNow > FuelTargets.FAT) ShiftColors.Warn else ShiftColors.Cyan,
+            animationSpec = tween(Motion.Status),
+            label = "fatColor",
+        )
+        val fatProgress by animateFloatAsState(
+            targetValue = (fatNow / cap.toFloat()).coerceIn(0f, 1f),
+            animationSpec = tween(Motion.Status),
+            label = "fat",
+        )
+        Row {
+            MotionText(
+                "FAT ${if (today == null) "TARGET" else "$fatNow g"}",
                 color = ShiftColors.Muted,
-                modifier = Modifier.padding(top = 12.dp),
+                modifier = Modifier.weight(1f),
+                fontSize = 11.sp,
+                letterSpacing = 0.5.sp,
             )
-            Text(
-                "Skip fried food and heavy cheese after the shift. Fat slows the meal, and nausea shows up faster.",
-                color = ShiftColors.Muted,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-            if (!editing) {
-                TouchButton(
-                    if (today == null) "Enter today's numbers" else if (today.fromShiftFuel) "Override today's numbers" else "Edit today's numbers",
-                    outline = true,
-                    modifier = Modifier.padding(top = 12.dp),
-                ) { editing = true }
-            }
-            if (editing) {
-                FuelEditor(today, ceiling, cap, onSave)
-            }
+            Text("Hard stop $cap g", color = ShiftColors.Warn, style = MaterialTheme.typography.labelSmall)
+        }
+        LinearProgressIndicator(
+            progress = { fatProgress },
+            modifier = Modifier.fillMaxWidth(),
+            color = fatColor,
+            trackColor = ShiftColors.Secondary,
+        )
+        Text(
+            "Late meal stays low-fat: whey isolate, 0% Greek yogurt, rice cakes, cream of rice, banana, applesauce.",
+            color = ShiftColors.Muted,
+        )
+        Text(
+            "Skip fried food and heavy cheese after the shift. Fat slows the meal, and nausea shows up faster.",
+            color = ShiftColors.Muted,
+        )
+        if (!editing) {
+            TouchButton(
+                if (today == null) "Enter today's numbers" else if (today.fromShiftFuel) "Override today's numbers" else "Edit today's numbers",
+                outline = true,
+            ) { editing = true }
+        }
+        AnimatedVisibility(
+            visible = editing,
+            enter = fadeIn(tween(Motion.Status)),
+            exit = fadeOut(tween(Motion.Fade)),
+        ) {
+            FuelEditor(today, ceiling, cap, onSave)
         }
     }
 }
@@ -295,16 +379,6 @@ private fun FuelEditor(today: FuelDay?, ceiling: Int, cap: Int, onSave: (FuelDay
             }
         }
     }
-}
-
-@Composable
-private fun ShiftChip(label: String, value: String, selected: String, modifier: Modifier, onShift: (String) -> Unit) {
-    FilterChip(
-        selected = selected == value,
-        onClick = { onShift(value) },
-        label = { Text(label, maxLines = 1) },
-        modifier = modifier.heightIn(min = 48.dp),
-    )
 }
 
 @Composable
@@ -375,7 +449,7 @@ private fun Macro(label: String, value: String, modifier: Modifier) {
     Surface(modifier, color = ShiftColors.Obsidian, shape = RoundedCornerShape(12.dp)) {
         Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
             Text(label.uppercase(), color = ShiftColors.Muted, style = MaterialTheme.typography.labelSmall)
-            Text(value, fontWeight = FontWeight.SemiBold)
+            MotionText(value, fontWeight = FontWeight.SemiBold)
         }
     }
 }

@@ -206,6 +206,13 @@ fun shiftLabel(load: String): String = when (normalizeShift(load)) {
     else -> "Interior tour · ~5,000 steps"
 }
 
+fun shiftChoiceLabel(load: String): String = when (normalizeShift(load)) {
+    ShiftMode.DAY_OFF -> "Day Off"
+    ShiftMode.CONTROL_CENTER -> "Control Center"
+    ShiftMode.VEHICLE_PATROL -> "10k Patrol"
+    else -> "5k Tour"
+}
+
 fun reminderCopy(program: Program?, shift: String): Pair<String, String> {
     val day = dayAt(program)
     if (day == null) {

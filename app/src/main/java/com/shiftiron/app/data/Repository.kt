@@ -47,7 +47,19 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
     }
 
     suspend fun saveFuel(day: FuelDay) {
-        db.fuel().upsert(day.toEntity())
+        val prior = db.fuel().forDate(day.date)?.toModel()
+        val kept = if (day.receivedAtEpoch > 0L || prior == null) {
+            day
+        } else {
+            day.copy(
+                receivedAtEpoch = prior.receivedAtEpoch,
+                receivedCalories = prior.receivedCalories,
+                receivedProtein = prior.receivedProtein,
+                receivedCarbs = prior.receivedCarbs,
+                receivedFat = prior.receivedFat,
+            )
+        }
+        db.fuel().upsert(kept.toEntity())
     }
 
     suspend fun applyBroadcastShift(date: String, steps: Int, explicit: String?) {
@@ -81,6 +93,12 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
     suspend fun ensureSeeded() {
         db.withTransaction {
             if (db.settings().get() == null) write(freshSnapshot())
+        }
+        val missing = seedExercises().filter { seed -> read().exercises.none { it.id == seed.id } }
+        if (missing.isEmpty()) return
+        edit { current ->
+            val stillMissing = seedExercises().filter { seed -> current.exercises.none { it.id == seed.id } }
+            if (stillMissing.isEmpty()) current else current.copy(exercises = current.exercises + stillMissing)
         }
     }
 

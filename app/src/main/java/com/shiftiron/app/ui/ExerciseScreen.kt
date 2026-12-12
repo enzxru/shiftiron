@@ -7,12 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,6 +70,8 @@ fun ExerciseScreen(
     var imageRef by remember(draftId) { mutableStateOf(existing?.customImage) }
     var pending by remember(draftId) { mutableStateOf<String?>(null) }
     var pickingDiagram by remember { mutableStateOf(false) }
+    var showHowTo by remember { mutableStateOf(false) }
+    var showCues by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val diagrams = remember { DiagramCatalog.all(context) }
     val photo = remember(imageRef, pending) {
@@ -88,16 +90,11 @@ fun ExerciseScreen(
     ) {
         QuietButton("Back", onClick = onBack)
         Text(if (existing == null) "New exercise" else existing.name, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-        Text("Setup and form cues. Working sets stop at 1–2 reps in reserve.", color = ShiftColors.Muted)
-        HowToContent(
-            name = name,
-            equipment = equipment,
-            diagramId = diagramId,
-            muscles = muscles,
-            cues = cues.lines().map { it.trim() }.filter { it.isNotEmpty() },
-            photo = photo,
-            showTitle = false,
-        )
+        Text("Working sets stop at 1–2 reps in reserve.", color = ShiftColors.Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TouchButton("How to", Modifier.weight(1f), outline = true) { showHowTo = true }
+            TouchButton("Cues", Modifier.weight(1f), outline = true) { showCues = true }
+        }
         TouchButton("Choose diagram", outline = true) { pickingDiagram = true }
         TouchButton("Choose demo photo") { picker.launch("image/*") }
         if (imageRef != null || pending != null) {
@@ -111,27 +108,20 @@ fun ExerciseScreen(
         Text("Muscles", color = ShiftColors.Steel)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MUSCLES.forEach { muscle ->
-                FilterChip(
+                PressChip(
+                    label = MUSCLE_LABEL[muscle] ?: muscle,
                     selected = muscle in muscles,
                     onClick = {
                         muscles = if (muscle in muscles) muscles - muscle else muscles + muscle
                     },
-                    label = { Text(MUSCLE_LABEL[muscle] ?: muscle) },
                 )
             }
         }
-        OutlinedTextField(
-            cues,
-            { cues = it },
-            label = { Text("Cues, one per line") },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 4,
-        )
         OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(repRange, { repRange = it }, label = { Text("Rep range") }, modifier = Modifier.fillMaxWidth())
-        Text("Sets $sets", fontWeight = FontWeight.SemiBold)
+        MotionText("Sets $sets", fontWeight = FontWeight.SemiBold)
         RowSteppers({ if (sets > 1) sets -= 1 }, { if (sets < 8) sets += 1 })
-        Text("Rest ${rest}s", fontWeight = FontWeight.SemiBold)
+        MotionText("Rest ${rest}s", fontWeight = FontWeight.SemiBold)
         RowSteppers({ rest = (rest - 15).coerceAtLeast(15) }, { rest = (rest + 15).coerceAtMost(600) })
         TouchButton(if (load == "bodyweight") "Bodyweight" else "Loaded", outline = true) {
             load = if (load == "bodyweight") "weight" else "bodyweight"
@@ -184,6 +174,31 @@ fun ExerciseScreen(
             },
             confirmButton = { TextButton(onClick = { pickingDiagram = false }) { Text("Close") } },
         )
+    }
+    if (showHowTo) {
+        HowToSheet(
+            name = name.ifBlank { "Exercise" },
+            equipment = equipment,
+            diagramId = diagramId,
+            muscles = muscles,
+            cues = cues.lines().map { it.trim() }.filter { it.isNotEmpty() },
+            photo = photo,
+            onDismiss = { showHowTo = false },
+        )
+    }
+    if (showCues) {
+        DetailSheet(onDismiss = { showCues = false }) {
+            Text("Cues", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text("One cue per line. They show on the workout screen from the Cues button.", color = ShiftColors.Muted)
+            OutlinedTextField(
+                cues,
+                { cues = it },
+                label = { Text("Cues, one per line") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 4,
+            )
+            TouchButton("Done") { showCues = false }
+        }
     }
 }
 
