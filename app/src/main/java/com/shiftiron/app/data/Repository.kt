@@ -94,6 +94,12 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
         db.withTransaction {
             if (db.settings().get() == null) write(freshSnapshot())
         }
+        val missing = seedExercises().filter { seed -> read().exercises.none { it.id == seed.id } }
+        if (missing.isEmpty()) return
+        edit { current ->
+            val stillMissing = seedExercises().filter { seed -> current.exercises.none { it.id == seed.id } }
+            if (stillMissing.isEmpty()) current else current.copy(exercises = current.exercises + stillMissing)
+        }
     }
 
     suspend fun edit(block: (Snapshot) -> Snapshot) {
