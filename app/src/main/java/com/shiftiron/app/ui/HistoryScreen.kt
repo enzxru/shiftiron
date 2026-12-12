@@ -74,6 +74,7 @@ fun HistoryScreen(state: AppState, vm: ShiftIronViewModel, onOpen: (String) -> U
                         TouchButton("Open", outline = true) { onOpen(session.id) }
                     }
                     TouchButton("Change date", outline = true) { editing = session }
+                    SessionShiftChoices(session.shiftLoad) { vm.changeSessionShift(session.id, it) }
                     QuietButton(if (open == session.id) "Hide" else "Sets") {
                         open = if (open == session.id) null else session.id
                     }

@@ -2,6 +2,7 @@ package com.shiftiron.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -9,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,7 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shiftiron.app.domain.ShiftMode
 import com.shiftiron.app.domain.formatShortDate
+import com.shiftiron.app.domain.normalizeShift
 import com.shiftiron.app.model.Program
 import com.shiftiron.app.ui.theme.ShiftColors
 import java.time.Instant
@@ -152,6 +156,37 @@ private fun DayChoice(
     } else {
         OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier, content = { label() })
     }
+}
+
+@Composable
+fun SessionShiftChoices(current: String, onShift: (String) -> Unit) {
+    val selected = normalizeShift(current)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ShiftChoice("Day Off", ShiftMode.DAY_OFF, selected, Modifier.weight(1f), onShift)
+            ShiftChoice("Control Center", ShiftMode.CONTROL_CENTER, selected, Modifier.weight(1f), onShift)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ShiftChoice("5k Tour", ShiftMode.INTERIOR_TOUR, selected, Modifier.weight(1f), onShift)
+            ShiftChoice("10k Patrol", ShiftMode.VEHICLE_PATROL, selected, Modifier.weight(1f), onShift)
+        }
+    }
+}
+
+@Composable
+private fun ShiftChoice(
+    label: String,
+    value: String,
+    selected: String,
+    modifier: Modifier,
+    onShift: (String) -> Unit,
+) {
+    FilterChip(
+        selected = selected == value,
+        onClick = { onShift(value) },
+        label = { Text(label, maxLines = 2) },
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
+    )
 }
 
 private fun utcDate(utcTimeMillis: Long): LocalDate {
