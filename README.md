@@ -51,7 +51,11 @@ GitHub Actions uploads those as **ShiftIron-debug-apk** and **ShiftIron-watch-de
 2. On the phone, open Samsung Health, then Settings, then Health Connect. Allow Samsung Health to read and write exercise and heart rate.
 3. On the watch, open Settings, then About watch, then Software information. Tap Software version until developer mode turns on.
 4. Open Settings, then Developer options. Turn on ADB debugging and Debug over Wi-Fi, and note the IP and port.
-5. With the computer on that same Wi-Fi, run `adb connect IP:PORT`, then `adb install` the watch APK.
+5. With the computer on that same Wi-Fi, run `adb connect IP:PORT`, then update the watch app in place:
+
+   `adb -s IP:PORT install -r watch-debug.apk`
+
+   That replaces the installed ShiftIron watch app. Do not uninstall it.
 
 The watch and phone need to be paired, with Bluetooth on, or the workout cannot sync.
 
