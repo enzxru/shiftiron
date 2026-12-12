@@ -18,6 +18,7 @@ import com.shiftiron.app.domain.mapBlock
 import com.shiftiron.app.domain.moveItem
 import com.shiftiron.app.domain.nowIso
 import com.shiftiron.app.domain.parseSessionDate
+import com.shiftiron.app.domain.parseShiftType
 import com.shiftiron.app.domain.swapItem
 import com.shiftiron.app.domain.ShiftSource
 import com.shiftiron.app.domain.normalizeShift
@@ -175,6 +176,18 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             val id = repo.startSession(date, dayId)
             withContext(Dispatchers.Main) { onStarted(id != null) }
+        }
+    }
+
+    fun changeSessionShift(id: String, shift: String) {
+        val parsed = parseShiftType(shift) ?: return
+        mutate { current ->
+            if (current.sessions.none { it.id == id }) return@mutate current
+            current.copy(
+                sessions = current.sessions.map { session ->
+                    if (session.id == id) session.copy(shiftLoad = parsed) else session
+                },
+            )
         }
     }
 
