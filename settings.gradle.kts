@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ShiftIron"
-include(":app")
+include(":app", ":shared", ":watch")
