@@ -243,7 +243,7 @@ object WearBridge {
                 template?.equipment.orEmpty(),
                 template?.restSeconds ?: state.settings.restSeconds,
                 state.fuelToday,
-                state.settings.shiftLoad,
+                session.shiftLoad,
             )
         }
         val exercises = session.exercises.map { exercise ->
