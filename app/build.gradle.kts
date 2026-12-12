@@ -13,11 +13,29 @@ android {
         applicationId = "com.shiftiron.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
+        // Each build is newer than the last, so Android installs it as an upgrade.
+        versionCode = (System.currentTimeMillis() / 1000L).toInt()
         versionName = "1.0"
     }
 
+    val debugKeystore = rootProject.file("signing/debug.keystore")
+    if (!debugKeystore.isFile) {
+        error("Missing signing/debug.keystore")
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            storeFile = debugKeystore
+            storePassword = "shiftiron-debug"
+            keyAlias = "shiftiron"
+            keyPassword = "shiftiron-debug"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

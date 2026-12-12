@@ -74,6 +74,7 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
 
     private val snapshots = flow {
         repo.ensureSeeded()
+        repo.syncArchive()
         ReminderScheduler.refresh(getApplication())
         emitAll(repo.observe())
     }.flowOn(Dispatchers.IO)

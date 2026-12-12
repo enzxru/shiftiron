@@ -87,6 +87,21 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
         db.withTransaction {
             write(block(read()))
         }
+        refreshArchive()
+    }
+
+    /**
+     * Restores Downloads/ShiftIron when this install has no logged sessions.
+     * Otherwise refreshes that file from Room. Returns true when a copy was restored.
+     */
+    suspend fun syncArchive(): Boolean {
+        if (db.sessions().all().isNotEmpty()) {
+            refreshArchive()
+            return false
+        }
+        val json = LogArchive.read(context)?.trim().orEmpty()
+        if (json.isEmpty()) return false
+        return importJson(json) == null
     }
 
     suspend fun read(): Snapshot {
@@ -132,6 +147,7 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
                     ),
                 )
             }
+            refreshArchive()
             null
         } catch (error: Exception) {
             error.message ?: "Could not import that file."
@@ -294,6 +310,10 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
             db.sessions().upsertAll(snapshot.sessions.map { it.toEntity() })
         }
         db.settings().upsert(snapshot.settings.toEntity())
+    }
+
+    private suspend fun refreshArchive() {
+        runCatching { LogArchive.write(context, exportJson()) }
     }
 }
 

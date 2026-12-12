@@ -9,7 +9,7 @@ The first plan is a 4-day late-night split for a 45–55 minute window after a 2
 1. Open Actions → Build ShiftIron Debug APK
 2. Open the finished run
 3. Download the **ShiftIron-debug-apk** artifact
-4. Unzip it and install `app-debug.apk` on the phone
+4. Unzip it and install `app-debug.apk` on the phone. Install it over the copy that is already there. You do not need to uninstall.
 
 A push also builds that artifact. Output of a local build is `app/build/outputs/apk/debug/app-debug.apk`.
 
@@ -24,6 +24,6 @@ Needs JDK 17 and an Android SDK with platform 36.
 
 ## On the phone
 
-Tour days (~5,000 steps, 7:30 PM interior) and vehicle-patrol days (~10,000 steps, multi-building) are a toggle on Today. A heavy lower day on a patrol day can be deferred in one tap. Allow notifications in Settings for the 10:15 PM or 10:45 PM reminder that names the queued day.
+Readiness is Day Off, Control Center, 5k Tour, or 10k Patrol. A heavy lower day on a patrol day can be deferred in one tap. Allow notifications in Settings for the 10:15 PM or 10:45 PM reminder that names the queued day.
 
-Export a JSON backup from Settings before clearing app data. Import replaces the on-phone log with that file. Archiving or switching a program does not delete session history.
+An update install keeps the Room database. A full uninstall removes it. The app also keeps a copy at Downloads/ShiftIron/shiftiron-log.json and reads that copy back on the next install when the new database has no sessions. Allow all-files access when Android asks, so that copy can be written. Export from Settings still replaces the on-phone log with a chosen file. Archiving or switching a program does not delete session history.
