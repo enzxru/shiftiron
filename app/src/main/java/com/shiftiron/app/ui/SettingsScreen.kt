@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import com.shiftiron.app.domain.formatReminderLabel
 import com.shiftiron.app.domain.normalizeClock
+import com.shiftiron.app.domain.shiftChoiceLabel
 import com.shiftiron.app.domain.todayIso
 import com.shiftiron.app.reminder.Notifier
 import com.shiftiron.app.reminder.ReminderScheduler
@@ -41,6 +42,7 @@ fun SettingsScreen(state: AppState, vm: ShiftIronViewModel) {
     val scope = rememberCoroutineScope()
     var custom by remember(state.settings.reminderTime) { mutableStateOf(state.settings.reminderTime) }
     val notificationsOn = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    var popup by remember { mutableStateOf<String?>(null) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             vm.updateSettings({ it.copy(reminderEnabled = true) }, reschedule = true)
@@ -148,6 +150,22 @@ fun SettingsScreen(state: AppState, vm: ShiftIronViewModel) {
                 }
             }
         }
-        ShiftFuelCard(state.fuelToday, state.settings.shiftLoad, { vm.saveFuel(it) }) { vm.setShiftLoad(it) }
+        TouchButton("Shift · ${shiftChoiceLabel(state.settings.shiftLoad)}", outline = true) { popup = "shift" }
+        TouchButton(fuelButtonLabel(state.fuelToday), outline = true) { popup = "fuel" }
+    }
+    if (popup == "shift") {
+        ShiftSheet(
+            current = state.settings.shiftLoad,
+            detail = "Sets the shift for a new session tonight.",
+            onShift = { vm.setShiftLoad(it) },
+            onDismiss = { popup = null },
+        )
+    }
+    if (popup == "fuel") {
+        FuelSheet(
+            today = state.fuelToday,
+            onSave = { vm.saveFuel(it) },
+            onDismiss = { popup = null },
+        )
     }
 }

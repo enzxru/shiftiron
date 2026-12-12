@@ -35,6 +35,7 @@ import com.shiftiron.app.domain.formatSetLoad
 import com.shiftiron.app.domain.formatShortDate
 import com.shiftiron.app.domain.previousTopSet
 import com.shiftiron.app.domain.restSecondsFor
+import com.shiftiron.app.domain.shiftChoiceLabel
 import com.shiftiron.app.domain.warmupNote
 import com.shiftiron.app.domain.trimNumber
 import com.shiftiron.app.model.SetLog
@@ -43,12 +44,21 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
+private sealed interface WorkoutPopup {
+    data object Shift : WorkoutPopup
+    data object Fuel : WorkoutPopup
+    data object Intensity : WorkoutPopup
+    data class Cues(val exerciseId: String) : WorkoutPopup
+    data class Sets(val exerciseId: String) : WorkoutPopup
+}
+
 @Composable
 fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
     val session = state.activeSession
     val context = LocalContext.current
     val restUntil by vm.restUntil.collectAsState()
     var howToId by remember { mutableStateOf<String?>(null) }
+    var popup by remember { mutableStateOf<WorkoutPopup?>(null) }
     var remaining by remember { mutableIntStateOf(0) }
     LaunchedEffect(restUntil) {
         val until = restUntil
@@ -93,11 +103,30 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
             letterSpacing = 1.2.sp,
         )
         Text(session.dayName, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-        Text(formatShortDate(session.date), color = ShiftColors.Steel, fontSize = 18.sp)
-        QuietButton("Change date") { pickingDate = true }
-        SessionShiftChoices(shift) { vm.changeSessionShift(session.id, it) }
-        Text("Leave 1–2 RIR. Fat hard stop 85 g after you eat.", color = ShiftColors.Muted)
-        IntensityBanner(state.fuelToday, shift)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TouchButton(formatShortDate(session.date), Modifier.weight(1f), outline = true) {
+                popup = null
+                howToId = null
+                pickingDate = true
+            }
+            TouchButton("Shift · ${shiftChoiceLabel(shift)}", Modifier.weight(1f), outline = true) {
+                pickingDate = false
+                howToId = null
+                popup = WorkoutPopup.Shift
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TouchButton("Intensity", Modifier.weight(1f), outline = true) {
+                pickingDate = false
+                howToId = null
+                popup = WorkoutPopup.Intensity
+            }
+            TouchButton(fuelButtonLabel(state.fuelToday), Modifier.weight(1f), outline = true) {
+                pickingDate = false
+                howToId = null
+                popup = WorkoutPopup.Fuel
+            }
+        }
         if (remaining > 0) {
             SectionCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -115,40 +144,53 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
         SamsungHealthLine(session.id)
         session.exercises.forEach { block ->
             val template = state.exercise(block.exerciseId)
-            val previous = previousTopSet(state.sessions, block.exerciseId, session.id)
-            val previousText = if (previous == null) {
-                "No previous session — start conservative and leave 2 RIR."
+            val open = openId == block.exerciseId
+            val exerciseName = template?.name ?: block.name
+            val warmup = if (open) warmupNote(shift, exerciseName, template?.equipment.orEmpty()) else null
+            val previous = if (open) previousTopSet(state.sessions, block.exerciseId, session.id) else null
+            val previousText = if (!open) {
+                null
+            } else if (previous == null) {
+                "No previous session."
             } else {
-                "Last ${formatSetLoad(previous.weight, previous.reps, template?.load ?: "weight")} @ RIR ${previous.rir ?: "—"} · ${formatShortDate(previous.date)}"
+                "Last ${formatSetLoad(previous.weight, previous.reps, template?.load ?: "weight")}"
             }
+            val current = block.sets.firstOrNull { !it.completed } ?: block.sets.lastOrNull()
             SectionCard {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(template?.name ?: block.name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                            Text(previousText, color = ShiftColors.Steel)
-                            val warmup = warmupNote(shift, template?.name ?: block.name, template?.equipment.orEmpty())
-                            if (warmup != null) Text(warmup, color = ShiftColors.Warn, fontSize = 13.sp)
+                            Text(exerciseName, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                            if (previousText != null) Text(previousText, color = ShiftColors.Steel)
                         }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                "${block.sets.count { it.completed }}/${block.sets.size}",
-                                color = ShiftColors.Cyan,
-                            )
+                        Text(
+                            "${block.sets.count { it.completed }}/${block.sets.size}",
+                            color = ShiftColors.Cyan,
+                        )
+                    }
+                    if (open) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(
-                                onClick = { howToId = block.exerciseId },
+                                onClick = {
+                                    popup = null
+                                    pickingDate = false
+                                    howToId = block.exerciseId
+                                },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) { Text("How to") }
+                            TextButton(
+                                onClick = {
+                                    howToId = null
+                                    pickingDate = false
+                                    popup = WorkoutPopup.Cues(block.exerciseId)
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text(if (warmup != null) "Warm-up" else "Cues") }
                         }
-                    }
-                    TouchButton(
-                        if (openId == block.exerciseId) "Hide sets" else "Log sets",
-                        outline = openId != block.exerciseId,
-                    ) { openId = if (openId == block.exerciseId) null else block.exerciseId }
-                    if (openId == block.exerciseId) {
                         val rest = restSecondsFor(
-                            template?.name ?: block.name,
+                            exerciseName,
                             template?.equipment ?: "",
                             template?.restSeconds ?: state.settings.restSeconds,
                             state.fuelToday,
@@ -158,22 +200,32 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
                             template?.let { "${it.repRange} · rest ${rest}s" } ?: "Custom · rest ${rest}s",
                             color = ShiftColors.Muted,
                         )
-                        block.sets.forEachIndexed { index, set ->
+                        if (current == null) {
+                            Text("No sets yet.", color = ShiftColors.Muted)
+                        } else {
                             SetRow(
-                                index = index,
-                                set = set,
-                                onWeight = { vm.updateSet(session.id, block.exerciseId, set.id, weight = it, weightSet = true) },
-                                onReps = { vm.updateSet(session.id, block.exerciseId, set.id, reps = it, repsSet = true) },
-                                onRir = { vm.updateSet(session.id, block.exerciseId, set.id, rir = it, rirSet = true) },
-                                onNote = { vm.updateSet(session.id, block.exerciseId, set.id, note = it) },
-                                onLog = {
-                                    vm.logSet(session.id, block.exerciseId, set.id, rest)
-                                },
-                                onRemove = { vm.removeSet(session.id, block.exerciseId, set.id) },
+                                index = block.sets.indexOf(current),
+                                set = current,
+                                onWeight = { vm.updateSet(session.id, block.exerciseId, current.id, weight = it, weightSet = true) },
+                                onReps = { vm.updateSet(session.id, block.exerciseId, current.id, reps = it, repsSet = true) },
+                                onRir = { vm.updateSet(session.id, block.exerciseId, current.id, rir = it, rirSet = true) },
+                                onNote = { vm.updateSet(session.id, block.exerciseId, current.id, note = it) },
+                                onLog = { vm.logSet(session.id, block.exerciseId, current.id, rest) },
+                                onRemove = { vm.removeSet(session.id, block.exerciseId, current.id) },
                             )
                         }
-                        TouchButton("Add set", outline = true) { vm.addSet(session.id, block.exerciseId) }
-                        NoteField(block.note, block.exerciseId) { vm.updateExerciseNote(session.id, block.exerciseId, it) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TouchButton("Sets", Modifier.weight(1f), outline = true) {
+                                howToId = null
+                                pickingDate = false
+                                popup = WorkoutPopup.Sets(block.exerciseId)
+                            }
+                            TouchButton("Add set", Modifier.weight(1f), outline = true) {
+                                vm.addSet(session.id, block.exerciseId)
+                            }
+                        }
+                    } else {
+                        TouchButton("Log", outline = true) { openId = block.exerciseId }
                     }
                 }
             }
@@ -205,6 +257,82 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
                 pickingDate = false
             },
         )
+    }
+    when (val currentPopup = popup) {
+        WorkoutPopup.Shift -> ShiftSheet(
+            current = shift,
+            detail = "Changes this session only. Rest, warm-up, and intensity follow it.",
+            onShift = { vm.changeSessionShift(session.id, it) },
+            onDismiss = { popup = null },
+        )
+        WorkoutPopup.Fuel -> FuelSheet(
+            today = state.fuelToday,
+            onSave = { vm.saveFuel(it) },
+            onDismiss = { popup = null },
+        )
+        WorkoutPopup.Intensity -> IntensitySheet(
+            fuel = state.fuelToday,
+            shift = shift,
+            onDismiss = { popup = null },
+        )
+        is WorkoutPopup.Cues -> {
+            val block = session.exercises.find { it.exerciseId == currentPopup.exerciseId }
+            if (block != null) {
+                val template = state.exercise(block.exerciseId)
+                val name = template?.name ?: block.name
+                val warmup = warmupNote(shift, name, template?.equipment.orEmpty())
+                val previous = previousTopSet(state.sessions, block.exerciseId, session.id)
+                val previousText = if (previous == null) {
+                    "No previous session — start conservative and leave 2 RIR."
+                } else {
+                    "Last ${formatSetLoad(previous.weight, previous.reps, template?.load ?: "weight")} @ RIR ${previous.rir ?: "—"} · ${formatShortDate(previous.date)}"
+                }
+                DetailSheet(onDismiss = { popup = null }) {
+                    Text(name, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                    Text(previousText, color = ShiftColors.Steel)
+                    if (warmup != null) Text(warmup, color = ShiftColors.Warn)
+                    Text("Leave 1–2 RIR. Not failure.", color = ShiftColors.Muted)
+                    val cues = template?.cues.orEmpty()
+                    if (cues.isEmpty()) {
+                        Text("Follow the start and finish positions.", color = ShiftColors.Muted)
+                    } else {
+                        cues.forEach { cue -> Text("• $cue") }
+                    }
+                }
+            }
+        }
+        is WorkoutPopup.Sets -> {
+            val block = session.exercises.find { it.exerciseId == currentPopup.exerciseId }
+            if (block != null) {
+                val template = state.exercise(block.exerciseId)
+                val rest = restSecondsFor(
+                    template?.name ?: block.name,
+                    template?.equipment ?: "",
+                    template?.restSeconds ?: state.settings.restSeconds,
+                    state.fuelToday,
+                    shift,
+                )
+                DetailSheet(onDismiss = { popup = null }) {
+                    Text(template?.name ?: block.name, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Every set in this exercise.", color = ShiftColors.Muted)
+                    block.sets.forEachIndexed { index, set ->
+                        SetRow(
+                            index = index,
+                            set = set,
+                            onWeight = { vm.updateSet(session.id, block.exerciseId, set.id, weight = it, weightSet = true) },
+                            onReps = { vm.updateSet(session.id, block.exerciseId, set.id, reps = it, repsSet = true) },
+                            onRir = { vm.updateSet(session.id, block.exerciseId, set.id, rir = it, rirSet = true) },
+                            onNote = { vm.updateSet(session.id, block.exerciseId, set.id, note = it) },
+                            onLog = { vm.logSet(session.id, block.exerciseId, set.id, rest) },
+                            onRemove = { vm.removeSet(session.id, block.exerciseId, set.id) },
+                        )
+                    }
+                    TouchButton("Add set", outline = true) { vm.addSet(session.id, block.exerciseId) }
+                    NoteField(block.note, block.exerciseId) { vm.updateExerciseNote(session.id, block.exerciseId, it) }
+                }
+            }
+        }
+        null -> Unit
     }
     val howToBlock = howToId?.let { id -> session.exercises.find { it.exerciseId == id } }
     if (howToBlock != null) {
@@ -245,12 +373,11 @@ private fun SetRow(
                 androidx.compose.material3.FilterChip(
                     selected = selected,
                     onClick = { onRir(if (selected) null else value) },
-                    label = { Text(if (value == 1 || value == 2) "$value" else "$value") },
+                    label = { Text("$value") },
                     modifier = Modifier.heightIn(min = 48.dp),
                 )
             }
         }
-        Text("1–2 RIR is the working target. Not failure.", color = ShiftColors.Muted, fontSize = 12.sp)
         NoteField(set.note, set.id, placeholder = "Set note") { onNote(it) }
         TouchButton(if (set.completed) "Logged" else "Log set", enabled = !set.completed, onClick = onLog)
         if (!set.completed) QuietButton("Remove set", onClick = onRemove)

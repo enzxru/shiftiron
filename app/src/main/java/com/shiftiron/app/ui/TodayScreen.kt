@@ -20,12 +20,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shiftiron.app.domain.ShiftMode
 import com.shiftiron.app.domain.formatClock
+import com.shiftiron.app.domain.intensityGuidance
 import com.shiftiron.app.domain.normalizeShift
-import com.shiftiron.app.domain.shiftLabel
+import com.shiftiron.app.domain.shiftChoiceLabel
 import com.shiftiron.app.domain.todayIso
 import com.shiftiron.app.model.GYM_EQUIPMENT
 import com.shiftiron.app.ui.theme.ShiftColors
 import kotlinx.coroutines.delay
+
+private enum class TodayPopup {
+    Shift,
+    Fuel,
+    Intensity,
+    Schedule,
+    Exercises,
+}
 
 @Composable
 fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, onPlans: () -> Unit) {
@@ -39,9 +48,11 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
     val day = state.nextDay
     val program = state.activeProgram
     val shift = normalizeShift(state.settings.shiftLoad)
+    val guidance = intensityGuidance(state.fuelToday, shift)
     val patrolWarn = shift == ShiftMode.VEHICLE_PATROL &&
         day?.lowerBodyHeavy == true &&
         state.settings.patrolDismissedOn != todayIso()
+    var popup by remember { mutableStateOf<TodayPopup?>(null) }
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -50,12 +61,19 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
             Column(Modifier.weight(1f)) {
                 Text("MAIN LINE · PAOLI", color = ShiftColors.Cyan, fontSize = 11.sp, letterSpacing = 1.5.sp)
                 Text("ShiftIron", fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
-                Text("GSK 2:30–10:30 · gym window ~11:00 PM", color = ShiftColors.Muted)
             }
             Text(clock, color = ShiftColors.Steel)
         }
-        ShiftFuelCard(state.fuelToday, shift, { vm.saveFuel(it) }) { vm.setShiftLoad(it) }
-        IntensityBanner(state.fuelToday, shift)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TouchButton("Shift · ${shiftChoiceLabel(shift)}", Modifier.weight(1f), outline = true) {
+                popup = TodayPopup.Shift
+            }
+            TouchButton(fuelButtonLabel(state.fuelToday), Modifier.weight(1f), outline = true) {
+                popup = TodayPopup.Fuel
+            }
+        }
+        TouchButton(guidance.title, outline = true) { popup = TodayPopup.Intensity }
+        TouchButton("Schedule", outline = true) { popup = TodayPopup.Schedule }
         SectionCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("UP NEXT", color = ShiftColors.Steel, fontSize = 11.sp, letterSpacing = 1.2.sp)
@@ -63,19 +81,9 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
                     Text(day.name, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
                     Text("${program.name} · ${day.focus}", color = ShiftColors.Muted)
                     Text(
-                        "${day.exerciseIds.size} exercises · ${if (day.lowerBodyHeavy) "Heavy lower" else "Upper or lighter"} · ${shiftLabel(shift)}",
+                        "${day.exerciseIds.size} exercises · ${if (day.lowerBodyHeavy) "Heavy lower" else "Upper or lighter"} · ${shiftChoiceLabel(shift)}",
                         color = ShiftColors.Steel,
                     )
-                    day.exerciseIds.forEachIndexed { index, id ->
-                        val exercise = state.exercise(id)
-                        Row {
-                            Text("${index + 1}. ${exercise?.name ?: "Missing exercise"}", modifier = Modifier.weight(1f))
-                            Text(
-                                exercise?.let { "${it.defaultSets}×${it.repRange}" } ?: "",
-                                color = ShiftColors.Muted,
-                            )
-                        }
-                    }
                 } else {
                     Text("No day queued", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                     Text("The active plan is empty or archived. Open Plans and switch one on.", color = ShiftColors.Muted)
@@ -121,19 +129,74 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
                         },
                     )
                 }
+                if (day != null && day.exerciseIds.isNotEmpty()) {
+                    TouchButton("Exercises", outline = true) { popup = TodayPopup.Exercises }
+                }
                 if (!patrolWarn && day?.lowerBodyHeavy == true) {
                     TouchButton("Swap with the next lighter day", outline = true) { vm.deferHeavyDay() }
                 }
                 QuietButton("Edit plans", onClick = onPlans)
             }
         }
-        SectionCard {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("YOUR TARGETS AND SCHEDULE", color = ShiftColors.Steel, fontSize = 11.sp, letterSpacing = 1.2.sp)
-                Text("22–23 · 5'2\" · 230 lb", fontWeight = FontWeight.SemiBold)
-                Text("GSK Upper Merion, 2:30 PM–10:30 PM. Day off and control center are seated. Monday and Thursday interior tours are about 5,000 steps. Sunday vehicle patrol is about 10,000 steps.", color = ShiftColors.Muted)
-                Text("Commute home toward Malvern, PA via Paoli. Lift around 11:00 PM for 45–55 minutes at Main Line Gym. Working sets stay at 1–2 RIR.", color = ShiftColors.Muted)
-                Text(GYM_EQUIPMENT.joinToString(" · "), color = ShiftColors.Steel)
+    }
+    when (popup) {
+        TodayPopup.Shift -> ShiftSheet(
+            current = shift,
+            detail = "Sets the shift for a new session tonight.",
+            onShift = { vm.setShiftLoad(it) },
+            onDismiss = { popup = null },
+        )
+        TodayPopup.Fuel -> FuelSheet(
+            today = state.fuelToday,
+            onSave = { vm.saveFuel(it) },
+            onDismiss = { popup = null },
+        )
+        TodayPopup.Intensity -> IntensitySheet(
+            fuel = state.fuelToday,
+            shift = shift,
+            onDismiss = { popup = null },
+        )
+        TodayPopup.Schedule -> ScheduleSheet { popup = null }
+        TodayPopup.Exercises -> {
+            if (day != null) {
+                ExerciseListSheet(
+                    names = day.exerciseIds.map { id ->
+                        val exercise = state.exercise(id)
+                        (exercise?.name ?: "Missing exercise") to (exercise?.let { "${it.defaultSets}×${it.repRange}" } ?: "")
+                    },
+                    onDismiss = { popup = null },
+                )
+            }
+        }
+        null -> Unit
+    }
+}
+
+@Composable
+private fun ScheduleSheet(onDismiss: () -> Unit) {
+    DetailSheet(onDismiss = onDismiss) {
+        Text("Targets and schedule", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Text("22–23 · 5'2\" · 230 lb", fontWeight = FontWeight.SemiBold)
+        Text(
+            "GSK Upper Merion, 2:30 PM–10:30 PM. Day off and control center are seated. Monday and Thursday interior tours are about 5,000 steps. Sunday vehicle patrol is about 10,000 steps.",
+            color = ShiftColors.Muted,
+        )
+        Text(
+            "Commute home toward Malvern, PA via Paoli. Lift around 11:00 PM for 45–55 minutes at Main Line Gym. Working sets stay at 1–2 RIR.",
+            color = ShiftColors.Muted,
+        )
+        Text(GYM_EQUIPMENT.joinToString(" · "), color = ShiftColors.Steel)
+    }
+}
+
+@Composable
+private fun ExerciseListSheet(names: List<Pair<String, String>>, onDismiss: () -> Unit) {
+    DetailSheet(onDismiss = onDismiss) {
+        Text("Tonight's exercises", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        names.forEachIndexed { index, (name, prescription) ->
+            Row {
+                Text("${index + 1}. $name", modifier = Modifier.weight(1f))
+                Text(prescription, color = ShiftColors.Muted)
             }
         }
     }
