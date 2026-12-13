@@ -188,7 +188,7 @@ private fun ScheduleSheet(onDismiss: () -> Unit) {
         Text("Targets and schedule", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         Text("22–23 · 5'2\" · 230 lb", fontWeight = FontWeight.SemiBold)
         Text(
-            "GSK Upper Merion, 2:30 PM–10:30 PM. Day off and control center are seated. Monday and Thursday interior tours are about 5,000 steps. Sunday vehicle patrol is about 10,000 steps.",
+            "GSK Upper Merion, 2:30 PM–10:30 PM. Friday and Saturday are control center, about 2,000–4,000 steps. Sunday is a 10k patrol. Monday and Tuesday are interior tours, about 5,000 steps. Wednesday and Thursday are days off, mostly seated, about 1,500–3,500 steps.",
             color = ShiftColors.Muted,
         )
         Text(

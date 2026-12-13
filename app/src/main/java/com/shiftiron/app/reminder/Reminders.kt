@@ -17,6 +17,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.shiftiron.app.MainActivity
 import com.shiftiron.app.R
+import com.shiftiron.app.data.Repository
 import com.shiftiron.app.data.ShiftIronDatabase
 import com.shiftiron.app.data.toModel
 import com.shiftiron.app.domain.normalizeClock
@@ -118,6 +119,7 @@ class ReminderWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val db = ShiftIronDatabase.get(applicationContext)
+        Repository(applicationContext, db).ensureTodayShift()
         val settings = db.settings().get()?.toModel() ?: return Result.success()
         if (!settings.reminderEnabled) return Result.success()
         ReminderScheduler.scheduleAlarm(applicationContext, settings.reminderTime)
@@ -136,6 +138,7 @@ class ReminderReceiver : BroadcastReceiver() {
             try {
                 kotlinx.coroutines.runBlocking {
                     val db = ShiftIronDatabase.get(context)
+                    Repository(context, db).ensureTodayShift()
                     val settings = db.settings().get()?.toModel() ?: return@runBlocking
                     if (!settings.reminderEnabled) return@runBlocking
                     if (settings.lastReminderOn != todayIso()) {
@@ -164,6 +167,7 @@ object Notifier {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         ReminderScheduler.ensureChannel(context)
         val db = ShiftIronDatabase.get(context)
+        Repository(context, db).ensureTodayShift()
         val settings = db.settings().get()?.toModel() ?: return
         val program = settings.activeProgramId?.let { id ->
             db.programs().all().map { it.toModel() }.find { it.id == id }
@@ -193,6 +197,7 @@ private fun settingsRow(settings: com.shiftiron.app.model.Settings) = com.shifti
     activeProgramId = settings.activeProgramId,
     shiftLoad = settings.shiftLoad,
     shiftSource = settings.shiftSource,
+    shiftSetOn = settings.shiftSetOn,
     reminderEnabled = settings.reminderEnabled,
     reminderTime = settings.reminderTime,
     restSeconds = settings.restSeconds,

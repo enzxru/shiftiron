@@ -4,10 +4,8 @@ import android.content.Context
 import androidx.room.withTransaction
 import com.shiftiron.app.domain.blankSet
 import com.shiftiron.app.domain.dayAt
-import com.shiftiron.app.domain.ShiftSource
-import com.shiftiron.app.domain.inferShift
 import com.shiftiron.app.domain.intensityGuidance
-import com.shiftiron.app.domain.parseShiftType
+import com.shiftiron.app.domain.resolveTodayShift
 import com.shiftiron.app.domain.mapBlock
 import com.shiftiron.app.domain.nowIso
 import com.shiftiron.app.domain.parseSessionDate
@@ -23,6 +21,7 @@ import com.shiftiron.app.model.Session
 import com.shiftiron.app.model.SessionExercise
 import com.shiftiron.app.model.Settings
 import com.shiftiron.app.model.Snapshot
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -62,32 +61,20 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
         db.fuel().upsert(kept.toEntity())
     }
 
-    suspend fun applyBroadcastShift(date: String, steps: Int, explicit: String?) {
+    suspend fun applyBroadcastShift(date: String, explicit: String?) {
         if (date != todayIso()) return
-        val chosen = parseShiftType(explicit)
+        val today = runCatching { LocalDate.parse(date) }.getOrNull() ?: return
         edit { current ->
-            if (chosen == null && current.settings.shiftSource == ShiftSource.MANUAL) return@edit current
-            current.copy(
-                settings = current.settings.copy(
-                    shiftLoad = chosen ?: inferShift(steps),
-                    shiftSource = if (chosen == null) ShiftSource.INFERRED else ShiftSource.BROADCAST,
-                ),
-            )
+            val next = resolveTodayShift(current.settings, today, explicit)
+            if (next == current.settings) current else current.copy(settings = next)
         }
     }
 
-    suspend fun inferShiftFromSteps(steps: Int) {
-        edit { current ->
-            if (current.settings.shiftSource == ShiftSource.MANUAL || current.settings.shiftSource == ShiftSource.BROADCAST) {
-                return@edit current
-            }
-            current.copy(
-                settings = current.settings.copy(
-                    shiftLoad = inferShift(steps),
-                    shiftSource = ShiftSource.INFERRED,
-                ),
-            )
-        }
+    suspend fun ensureTodayShift(today: LocalDate = LocalDate.now()) {
+        val current = read()
+        val next = resolveTodayShift(current.settings, today, explicitShift = null)
+        if (next == current.settings) return
+        edit { it.copy(settings = next) }
     }
 
     suspend fun ensureSeeded() {

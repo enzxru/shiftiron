@@ -78,6 +78,7 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
     private val snapshots = flow {
         repo.ensureSeeded()
         repo.syncArchive()
+        repo.ensureTodayShift()
         ReminderScheduler.refresh(getApplication())
         emitAll(repo.observe())
     }.flowOn(Dispatchers.IO)
@@ -138,9 +139,7 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
                 source = FuelDay.SOURCE_MANUAL,
             )
             repo.saveFuel(saved)
-            if (repo.read().settings.shiftSource != ShiftSource.MANUAL && repo.read().settings.shiftSource != ShiftSource.BROADCAST) {
-                repo.inferShiftFromSteps(saved.stepsToday)
-            }
+            repo.ensureTodayShift()
             message.value = "Today's fuel is saved on this phone."
         }
     }
@@ -150,6 +149,7 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
             settings = current.settings.copy(
                 shiftLoad = normalizeShift(load),
                 shiftSource = ShiftSource.MANUAL,
+                shiftSetOn = todayIso(),
             ),
         )
     }

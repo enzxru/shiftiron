@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SettingsEntity::class,
         FuelUpdateEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class ShiftIronDatabase : RoomDatabase() {
@@ -66,13 +66,19 @@ abstract class ShiftIronDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `settings` ADD COLUMN `shiftSetOn` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun get(context: Context): ShiftIronDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     ShiftIronDatabase::class.java,
                     "shiftiron.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
             }
         }
     }

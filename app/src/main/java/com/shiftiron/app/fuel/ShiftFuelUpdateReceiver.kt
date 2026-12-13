@@ -37,7 +37,7 @@ class ShiftFuelUpdateReceiver : BroadcastReceiver() {
                     val repo = Repository(app, ShiftIronDatabase.get(app))
                     repo.saveFuel(day)
                     acknowledge(app, day.date, receivedAt)
-                    repo.applyBroadcastShift(day.date, day.stepsToday, update.explicitShift)
+                    repo.applyBroadcastShift(day.date, update.explicitShift)
                 }
             } finally {
                 pending.finish()
