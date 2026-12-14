@@ -3,6 +3,7 @@ package com.shiftiron.app.fuel
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.shiftiron.app.data.Repository
 import com.shiftiron.app.data.ShiftIronDatabase
 import com.shiftiron.app.domain.parseShiftType
@@ -18,12 +19,12 @@ import kotlin.concurrent.thread
 data class FuelBroadcast(val day: FuelDay, val explicitShift: String?)
 
 class ShiftFuelUpdateReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION) return
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent == null || intent.action != ACTION) return
         val update = fromIntent(intent) ?: return
         val pending = goAsync()
         val app = context.applicationContext
-        thread(name = "shiftfuel-update", isDaemon = true) {
+        thread(name = "shiftfuel-update", isDaemon = false) {
             try {
                 runBlocking(Dispatchers.IO) {
                     val receivedAt = System.currentTimeMillis()
@@ -39,6 +40,8 @@ class ShiftFuelUpdateReceiver : BroadcastReceiver() {
                     acknowledge(app, day.date, receivedAt)
                     repo.applyBroadcastShift(day.date, update.explicitShift)
                 }
+            } catch (error: Exception) {
+                Log.w(TAG, "ShiftFuel meal was not saved", error)
             } finally {
                 pending.finish()
             }
@@ -48,11 +51,15 @@ class ShiftFuelUpdateReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION = "com.vesperasoftworks.ACTION_SHIFT_FUEL_UPDATE"
         const val ACK = "com.vesperasoftworks.ACTION_SHIFT_FUEL_ACK"
+        private const val TAG = "ShiftIron"
         private const val SHIFT_FUEL_PACKAGE = "com.shiftfuel.app"
+        private const val SHIFT_FUEL_ACK_RECEIVER = "com.shiftfuel.app.ShiftFuelAckReceiver"
 
         fun acknowledge(context: Context, date: String, receivedAtEpoch: Long) {
             val intent = Intent(ACK)
             intent.setPackage(SHIFT_FUEL_PACKAGE)
+            intent.setClassName(SHIFT_FUEL_PACKAGE, SHIFT_FUEL_ACK_RECEIVER)
+            intent.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
             intent.putExtra("date", date)
             intent.putExtra("received_at_epoch", receivedAtEpoch)
             context.sendBroadcast(intent)
