@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -61,8 +62,11 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
         Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Column(Modifier.weight(1f)) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text("MAIN LINE · PAOLI", color = ShiftColors.Cyan, fontSize = 11.sp, letterSpacing = 1.5.sp)
                 Text("ShiftIron", fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -188,7 +192,7 @@ private fun ScheduleSheet(onDismiss: () -> Unit) {
         Text("Targets and schedule", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         Text("22–23 · 5'2\" · 230 lb", fontWeight = FontWeight.SemiBold)
         Text(
-            "GSK Upper Merion, 2:30 PM–10:30 PM. Day off and control center are seated. Monday and Thursday interior tours are about 5,000 steps. Sunday vehicle patrol is about 10,000 steps.",
+            "GSK Upper Merion, 2:30 PM–10:30 PM. Friday and Saturday are control center, about 2,000–4,000 steps. Sunday is a 10k patrol. Monday and Tuesday are interior tours, about 5,000 steps. Wednesday and Thursday are days off, mostly seated, about 1,500–3,500 steps.",
             color = ShiftColors.Muted,
         )
         Text(
@@ -204,8 +208,8 @@ private fun ExerciseListSheet(names: List<Pair<String, String>>, onDismiss: () -
     DetailSheet(onDismiss = onDismiss) {
         Text("Tonight's exercises", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         names.forEachIndexed { index, (name, prescription) ->
-            Row {
-                Text("${index + 1}. $name", modifier = Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.Top) {
+                Text("${index + 1}. $name", modifier = Modifier.weight(1f).padding(end = 8.dp))
                 Text(prescription, color = ShiftColors.Muted)
             }
         }

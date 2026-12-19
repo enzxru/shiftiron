@@ -68,6 +68,7 @@ data class Settings(
     val activeProgramId: String? = null,
     val shiftLoad: String = "INTERIOR_TOUR",
     val shiftSource: String = "",
+    val shiftSetOn: String = "",
     val reminderEnabled: Boolean = false,
     val reminderTime: String = "22:15",
     val restSeconds: Int = 90,

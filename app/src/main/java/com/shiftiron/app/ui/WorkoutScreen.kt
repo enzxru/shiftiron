@@ -6,9 +6,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,13 +34,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shiftiron.app.data.ImageStore
+import com.shiftiron.app.data.setReadyToLog
 import com.shiftiron.app.domain.formatMinutes
 import com.shiftiron.app.domain.formatSetLoad
 import com.shiftiron.app.domain.formatShortDate
@@ -62,8 +64,13 @@ private sealed interface WorkoutPopup {
 }
 
 @Composable
-fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
-    val session = state.activeSession
+fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, onDone: () -> Unit) {
+    val session = if (sessionId == null) {
+        state.activeSession
+    } else {
+        state.sessions.find { it.id == sessionId }
+    }
+    val editingPast = session?.completed == true
     val context = LocalContext.current
     val restUntil by vm.restUntil.collectAsState()
     var howToId by remember { mutableStateOf<String?>(null) }
@@ -119,6 +126,10 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
             letterSpacing = 1.2.sp,
         )
         Text(session.dayName, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        if (editingPast) {
+            Text("Editing a finished workout. Change any set, including weight and reps.", color = ShiftColors.Muted)
+        }
+        TouchButton(if (editingPast) "Back to history" else "Minimize workout", outline = true, onClick = onDone)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TouchButton(formatShortDate(session.date), Modifier.weight(1f), outline = true) {
                 popup = null
@@ -185,8 +196,13 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
             val current = block.sets.firstOrNull { !it.completed } ?: block.sets.lastOrNull()
             SectionCard {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            openId = if (open) null else block.exerciseId
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(exerciseName, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                             if (previousText != null) Text(previousText, color = ShiftColors.Steel)
                         }
@@ -194,6 +210,9 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
                             "${block.sets.count { it.completed }}/${block.sets.size}",
                             color = ShiftColors.Cyan,
                         )
+                    }
+                    QuietButton(if (open) "Minimize" else "Expand") {
+                        openId = if (open) null else block.exerciseId
                     }
                     val rest = restSecondsFor(
                         exerciseName,
@@ -233,7 +252,24 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
                             color = ShiftColors.Muted,
                         )
                         }
-                        if (current == null) {
+                        if (editingPast) {
+                            if (block.sets.isEmpty()) {
+                                Text("No sets yet.", color = ShiftColors.Muted)
+                            } else {
+                                block.sets.forEachIndexed { index, set ->
+                                    SetRow(
+                                        index = index,
+                                        set = set,
+                                        onWeight = { vm.updateSet(session.id, block.exerciseId, set.id, weight = it, weightSet = true) },
+                                        onReps = { vm.updateSet(session.id, block.exerciseId, set.id, reps = it, repsSet = true) },
+                                        onRir = { vm.updateSet(session.id, block.exerciseId, set.id, rir = it, rirSet = true) },
+                                        onNote = { vm.updateSet(session.id, block.exerciseId, set.id, note = it) },
+                                        onLog = { vm.logSet(session.id, block.exerciseId, set.id, rest) },
+                                        onRemove = { vm.removeSet(session.id, block.exerciseId, set.id) },
+                                    )
+                                }
+                            }
+                        } else if (current == null) {
                             Text("No sets yet.", color = ShiftColors.Muted)
                         } else {
                             SetRow(
@@ -257,34 +293,36 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
                                 vm.addSet(session.id, block.exerciseId)
                             }
                         }
-                    } else {
-                        TouchButton("Log", outline = true) { openId = block.exerciseId }
                     }
                 }
             }
             }
         }
-        TouchButton("Finish session") {
-            vm.completeSession(session.id)
-            vm.setRestUntil(null)
-            onDone()
-        }
-        AnimatedVisibility(
-            visible = confirmDiscard,
-            enter = fadeIn(tween(Motion.Status)),
-            exit = fadeOut(tween(Motion.Fade)),
-        ) {
-            Text("Discard this session? Logged sets from tonight are removed. Older history stays.")
-        }
-        if (confirmDiscard) {
-            TouchButton("Discard", outline = true) {
-                vm.discardSession(session.id)
+        if (editingPast) {
+            TouchButton("Done editing", onClick = onDone)
+        } else {
+            TouchButton("Finish session") {
+                vm.completeSession(session.id)
                 vm.setRestUntil(null)
                 onDone()
             }
-            QuietButton("Keep logging") { confirmDiscard = false }
-        } else {
-            QuietButton("Discard session") { confirmDiscard = true }
+            AnimatedVisibility(
+                visible = confirmDiscard,
+                enter = fadeIn(tween(Motion.Status)),
+                exit = fadeOut(tween(Motion.Fade)),
+            ) {
+                Text("Discard this session? Logged sets from tonight are removed. Older history stays.")
+            }
+            if (confirmDiscard) {
+                TouchButton("Discard", outline = true) {
+                    vm.discardSession(session.id)
+                    vm.setRestUntil(null)
+                    onDone()
+                }
+                QuietButton("Keep logging") { confirmDiscard = false }
+            } else {
+                QuietButton("Discard session") { confirmDiscard = true }
+            }
         }
     }
     if (pickingDate) {
@@ -390,6 +428,7 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, onDone: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SetRow(
     index: Int,
@@ -416,7 +455,10 @@ private fun SetRow(
             NumberField("Weight", set.weight, set.id, onWeight, Modifier.weight(1f))
             NumberField("Reps", set.reps, set.id, onReps, Modifier.weight(1f))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             listOf(0, 1, 2, 3, 4).forEach { value ->
                 val selected = set.rir == value
                 PressChip(
@@ -428,11 +470,20 @@ private fun SetRow(
             }
         }
         NoteField(set.note, set.id, placeholder = "Set note") { onNote(it) }
-        TouchButton(if (set.completed) "Logged" else "Log set", enabled = !set.completed, onClick = onLog)
+        val ready = setReadyToLog(set.weight, set.reps)
+        TouchButton(
+            if (set.completed) "Logged" else "Log set",
+            enabled = !set.completed && ready,
+            onClick = onLog,
+        )
+        if (!set.completed && !ready) {
+            Text("Enter weight and reps before logging this set.", color = ShiftColors.Muted)
+        }
         if (!set.completed) QuietButton("Remove set", onClick = onRemove)
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NumberField(label: String, value: Double?, identity: String, onValue: (Double?) -> Unit, modifier: Modifier) {
     var text by remember(identity, label) { mutableStateOf(value?.let(::trimNumber) ?: "") }
@@ -441,7 +492,7 @@ private fun NumberField(label: String, value: Double?, identity: String, onValue
         if (!focused) text = value?.let(::trimNumber) ?: ""
     }
     Column(modifier) {
-        OutlinedTextField(
+        ShiftField(
             value = text,
             onValueChange = { raw ->
                 val cleaned = sanitizeDecimal(raw)
@@ -452,9 +503,13 @@ private fun NumberField(label: String, value: Double?, identity: String, onValue
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             textStyle = androidx.compose.material3.MaterialTheme.typography.titleLarge,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).onFocusChanged { focused = it.isFocused },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+            onFocusChange = { focused = it },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             listOf(-5.0, -2.5, 2.5, 5.0).forEach { delta ->
                 QuietButton(if (delta > 0) "+${trimNumber(delta)}" else trimNumber(delta)) {
                     val next = (((text.toDoubleOrNull() ?: 0.0) + delta).coerceAtLeast(0.0) * 100).roundToInt() / 100.0
@@ -473,14 +528,15 @@ private fun NoteField(value: String, identity: String, placeholder: String = "No
     LaunchedEffect(value) {
         if (!focused) text = value
     }
-    OutlinedTextField(
+    ShiftField(
         value = text,
         onValueChange = {
             text = it
             onValue(it)
         },
         placeholder = { Text(placeholder) },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).onFocusChanged { focused = it.isFocused },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+        onFocusChange = { focused = it },
     )
 }
 

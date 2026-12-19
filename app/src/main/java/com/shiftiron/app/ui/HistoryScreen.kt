@@ -31,7 +31,7 @@ import com.shiftiron.app.ui.theme.ShiftColors
 import java.time.LocalDate
 
 @Composable
-fun HistoryScreen(state: AppState, vm: ShiftIronViewModel, onOpen: (String) -> Unit) {
+fun HistoryScreen(state: AppState, vm: ShiftIronViewModel, onOpen: (String) -> Unit, onEdit: (String) -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Session?>(null) }
     Column(
@@ -84,6 +84,9 @@ fun HistoryScreen(state: AppState, vm: ShiftIronViewModel, onOpen: (String) -> U
                     )
                     if (!session.completed) {
                         TouchButton("Open", outline = true) { onOpen(session.id) }
+                    }
+                    TouchButton(if (session.completed) "Edit sets" else "Edit workout", outline = true) {
+                        onEdit(session.id)
                     }
                     TouchButton("Change date", outline = true) { editing = session }
                     SessionShiftChoices(session.shiftLoad) { vm.changeSessionShift(session.id, it) }

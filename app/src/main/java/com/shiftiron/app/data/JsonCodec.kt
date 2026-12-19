@@ -216,6 +216,7 @@ object JsonCodec {
             activeProgramId = source.optString("activeProgramId").takeIf { it.isNotBlank() },
             shiftLoad = com.shiftiron.app.domain.normalizeShift(source.optString("shiftLoad")),
             shiftSource = text(source, "shiftSource").take(20),
+            shiftSetOn = text(source, "shiftSetOn").take(10),
             reminderEnabled = source.optBoolean("reminderEnabled", false),
             reminderTime = clock,
             restSeconds = integer(source.opt("restSeconds"), 90, 15, 600),
@@ -302,6 +303,7 @@ object JsonCodec {
             .put("activeProgramId", settings.activeProgramId ?: JSONObject.NULL)
             .put("shiftLoad", settings.shiftLoad)
             .put("shiftSource", settings.shiftSource)
+            .put("shiftSetOn", settings.shiftSetOn)
             .put("reminderEnabled", settings.reminderEnabled)
             .put("reminderTime", settings.reminderTime)
             .put("restSeconds", settings.restSeconds)

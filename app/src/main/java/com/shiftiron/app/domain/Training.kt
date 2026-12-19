@@ -7,6 +7,8 @@ import com.shiftiron.app.model.ProgramDay
 import com.shiftiron.app.model.Session
 import com.shiftiron.app.model.SessionExercise
 import com.shiftiron.app.model.SetLog
+import com.shiftiron.app.model.Settings
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -193,10 +195,43 @@ fun parseShiftType(raw: String?): String? = when (raw?.trim()?.uppercase()) {
     else -> null
 }
 
-fun inferShift(steps: Int): String = when {
-    steps < 3_500 -> ShiftMode.DAY_OFF
-    steps < 7_500 -> ShiftMode.INTERIOR_TOUR
-    else -> ShiftMode.VEHICLE_PATROL
+/** Weekday profile used until ShiftFuel sends `shift_type` for this date. */
+fun scheduledShift(date: LocalDate): String = when (date.dayOfWeek) {
+    DayOfWeek.FRIDAY, DayOfWeek.SATURDAY -> ShiftMode.CONTROL_CENTER
+    DayOfWeek.SUNDAY -> ShiftMode.VEHICLE_PATROL
+    DayOfWeek.MONDAY, DayOfWeek.TUESDAY -> ShiftMode.INTERIOR_TOUR
+    else -> ShiftMode.DAY_OFF
+}
+
+/**
+ * A chip tapped today wins. Today's `shift_type` broadcast is next.
+ * Anything else uses the weekday schedule.
+ */
+fun resolveTodayShift(settings: Settings, today: LocalDate, explicitShift: String?): Settings {
+    val todayKey = today.toString()
+    if (settings.shiftSource == ShiftSource.MANUAL && settings.shiftSetOn == todayKey) return settings
+    val broadcast = parseShiftType(explicitShift)
+    if (broadcast != null) {
+        return settings.copy(
+            shiftLoad = broadcast,
+            shiftSource = ShiftSource.BROADCAST,
+            shiftSetOn = todayKey,
+        )
+    }
+    if (settings.shiftSource == ShiftSource.BROADCAST && settings.shiftSetOn == todayKey) return settings
+    val scheduled = scheduledShift(today)
+    if (
+        settings.shiftLoad == scheduled &&
+        settings.shiftSource == ShiftSource.INFERRED &&
+        settings.shiftSetOn == todayKey
+    ) {
+        return settings
+    }
+    return settings.copy(
+        shiftLoad = scheduled,
+        shiftSource = ShiftSource.INFERRED,
+        shiftSetOn = todayKey,
+    )
 }
 
 fun shiftLabel(load: String): String = when (normalizeShift(load)) {
@@ -220,10 +255,10 @@ fun reminderCopy(program: Program?, shift: String): Pair<String, String> {
     }
     val mode = normalizeShift(shift)
     val steps = when (mode) {
-        ShiftMode.DAY_OFF -> "Day off, mostly seated, about 1,500–3,500 steps."
+        ShiftMode.DAY_OFF -> "Day off, Wednesday or Thursday, mostly seated, about 1,500–3,500 steps."
         ShiftMode.CONTROL_CENTER -> "Control center, Friday or Saturday, about 2,000–4,000 steps."
-        ShiftMode.VEHICLE_PATROL -> "Vehicle patrol, about 10,000 steps."
-        else -> "Interior tour, Monday or Thursday, about 5,000 steps."
+        ShiftMode.VEHICLE_PATROL -> "Vehicle patrol, Sunday, about 10,000 steps."
+        else -> "Interior tour, Monday or Tuesday, about 5,000 steps."
     }
     val caution = when {
         mode == ShiftMode.VEHICLE_PATROL && day.lowerBodyHeavy ->
@@ -330,7 +365,7 @@ private fun shiftProfile(mode: String): IntensityGuidance = when (mode) {
     ShiftMode.DAY_OFF -> IntensityGuidance(
         intensity = Intensity.Push,
         title = "High Readiness + Extra Warm-Up",
-        body = "Day off, mostly seated, about 1,500–3,500 steps. Full working sets at 1–2 RIR. Before heavy lower-body or pressing, do 5 minutes of hip and thoracic mobility and a ramp-up.",
+        body = "Day off, Wednesday or Thursday, mostly seated, about 1,500–3,500 steps. Full working sets at 1–2 RIR. Before heavy lower-body or pressing, do 5 minutes of hip and thoracic mobility and a ramp-up.",
         trimAccessory = false,
     )
     ShiftMode.CONTROL_CENTER -> IntensityGuidance(
@@ -342,13 +377,13 @@ private fun shiftProfile(mode: String): IntensityGuidance = when (mode) {
     ShiftMode.VEHICLE_PATROL -> IntensityGuidance(
         intensity = Intensity.Controlled,
         title = "Controlled Volume",
-        body = "Vehicle patrol, about 10,000 steps or more. Stay at 2 RIR. A new session drops one set on accessory work, anything programmed for 2 sets or fewer.",
+        body = "Vehicle patrol, Sunday, about 10,000 steps or more. Stay at 2 RIR. A new session drops one set on accessory work, anything programmed for 2 sets or fewer.",
         trimAccessory = true,
     )
     else -> IntensityGuidance(
         intensity = Intensity.Push,
         title = "Balanced Progression",
-        body = "Interior tour, Monday or Thursday, about 5,000 steps. Working sets at 1–2 RIR. Keep the normal sets when protein and carbs are on track and fat is at or under ${FuelTargets.FAT_GUARDRAIL} g.",
+        body = "Interior tour, Monday or Tuesday, about 5,000 steps. Working sets at 1–2 RIR. Keep the normal sets when protein and carbs are on track and fat is at or under ${FuelTargets.FAT_GUARDRAIL} g.",
         trimAccessory = false,
     )
 }

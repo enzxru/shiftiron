@@ -61,7 +61,7 @@ fun MotionLabel(text: String) {
         transitionSpec = { statusMove() },
         label = "label",
     ) { value ->
-        Text(value)
+        Text(value, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 3)
     }
 }
 

@@ -22,7 +22,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -383,7 +382,7 @@ private fun FuelEditor(today: FuelDay?, ceiling: Int, cap: Int, onSave: (FuelDay
 
 @Composable
 private fun CountField(label: String, value: String, onValue: (String) -> Unit) {
-    OutlinedTextField(
+    ShiftField(
         value = value,
         onValueChange = { onValue(it.filter { ch -> ch.isDigit() }.take(6)) },
         label = { Text(label) },
@@ -447,8 +446,11 @@ private fun formatEpoch(epoch: Long): String {
 @Composable
 private fun Macro(label: String, value: String, modifier: Modifier) {
     Surface(modifier, color = ShiftColors.Obsidian, shape = RoundedCornerShape(12.dp)) {
-        Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-            Text(label.uppercase(), color = ShiftColors.Muted, style = MaterialTheme.typography.labelSmall)
+        Column(
+            Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        ) {
+            Text(label.uppercase(), color = ShiftColors.Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             MotionText(value, fontWeight = FontWeight.SemiBold)
         }
     }
