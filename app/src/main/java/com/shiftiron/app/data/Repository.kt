@@ -342,10 +342,15 @@ fun nextActiveId(programs: List<Program>, removedId: String): String? {
     return programs.firstOrNull { it.id != removedId && !it.archived }?.id
 }
 
+fun setReadyToLog(weight: Double?, reps: Double?): Boolean {
+    return weight != null && reps != null && reps > 0.0
+}
+
 fun logSet(session: Session, exerciseId: String, setId: String): Session {
     return session.copy(
         exercises = mapBlock(session.exercises, exerciseId) { exercise ->
             val source = exercise.sets.find { it.id == setId } ?: return@mapBlock exercise
+            if (source.completed || !setReadyToLog(source.weight, source.reps)) return@mapBlock exercise
             var carried = false
             exercise.copy(
                 sets = exercise.sets.map { set ->

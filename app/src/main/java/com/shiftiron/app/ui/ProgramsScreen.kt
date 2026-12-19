@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -99,7 +98,7 @@ private fun NewPlanDialog(onDismiss: () -> Unit, onCreate: (Boolean, String) -> 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Start from the late-night split or a blank day.")
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
+                ShiftField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (late) "Late-night split" else "Blank day", modifier = Modifier.weight(1f))
                     Switch(checked = late, onCheckedChange = { late = it })
@@ -140,8 +139,8 @@ fun ProgramEditorScreen(
     ) {
         QuietButton("Back") { onBack() }
         Text(program.name, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-        OutlinedTextField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(description, { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
+        ShiftField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
+        ShiftField(description, { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
         TouchButton("Save name") { vm.updateProgramMeta(program.id, name, description) }
         program.days.forEachIndexed { index, day ->
             DayEditor(
@@ -260,8 +259,8 @@ private fun DayEditor(
     SectionCard {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (queued) "Up next · queue slot ${index + 1}" else "Queue slot ${index + 1}", color = ShiftColors.Cyan, fontSize = 12.sp)
-            OutlinedTextField(name, { name = it }, label = { Text("Day") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(focus, { focus = it }, label = { Text("Focus") }, modifier = Modifier.fillMaxWidth())
+            ShiftField(name, { name = it }, label = { Text("Day") }, modifier = Modifier.fillMaxWidth())
+            ShiftField(focus, { focus = it }, label = { Text("Focus") }, modifier = Modifier.fillMaxWidth())
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Heavy lower body", modifier = Modifier.weight(1f))
                 Switch(checked = day.lowerBodyHeavy, onCheckedChange = {

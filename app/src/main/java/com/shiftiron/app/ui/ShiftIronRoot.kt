@@ -11,6 +11,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
@@ -39,7 +40,7 @@ import com.shiftiron.app.ui.theme.ShiftColors
 
 private sealed interface Route {
     data object Today : Route
-    data object Workout : Route
+    data class Workout(val sessionId: String? = null) : Route
     data object Programs : Route
     data class Editor(val id: String) : Route
     data class Exercise(val id: String?, val programId: String?, val dayId: String?) : Route
@@ -81,7 +82,7 @@ fun ShiftIronRoot(vm: ShiftIronViewModel) {
             }
         },
     ) { padding ->
-        Box(Modifier.padding(padding).padding(horizontal = 16.dp)) {
+        Box(Modifier.padding(padding).padding(horizontal = 16.dp).imePadding()) {
             AnimatedContent(
                 targetState = state.ready,
                 transitionSpec = { screenMove(push = true, tabs = true) },
@@ -104,10 +105,12 @@ fun ShiftIronRoot(vm: ShiftIronViewModel) {
                             Route.Today -> TodayScreen(
                                 state,
                                 vm,
-                                onStart = { stack = stack + Route.Workout },
+                                onStart = { stack = stack + Route.Workout() },
                                 onPlans = { stack = stack + Route.Programs },
                             )
-                            Route.Workout -> WorkoutScreen(state, vm) { stack = listOf(Route.Today) }
+                            is Route.Workout -> WorkoutScreen(state, vm, current.sessionId) {
+                                stack = if (stack.size > 1) stack.dropLast(1) else listOf(Route.Today)
+                            }
                             Route.Programs -> ProgramsScreen(
                                 state,
                                 vm,
@@ -137,11 +140,16 @@ fun ShiftIronRoot(vm: ShiftIronViewModel) {
                                 onCreate = { stack = stack + Route.Exercise(null, null, null) },
                                 onBack = { stack = stack.dropLast(1) },
                             )
-                            Route.History -> HistoryScreen(state, vm) { id ->
-                                vm.resumeSession(id) { opened ->
-                                    if (opened) stack = listOf(Route.Today, Route.Workout)
-                                }
-                            }
+                            Route.History -> HistoryScreen(
+                                state,
+                                vm,
+                                onOpen = { id ->
+                                    vm.resumeSession(id) { opened ->
+                                        if (opened) stack = listOf(Route.Today, Route.Workout())
+                                    }
+                                },
+                                onEdit = { id -> stack = stack + Route.Workout(id) },
+                            )
                             Route.Settings -> SettingsScreen(state, vm)
                         }
                     }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -61,8 +62,11 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
         Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Column(Modifier.weight(1f)) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text("MAIN LINE · PAOLI", color = ShiftColors.Cyan, fontSize = 11.sp, letterSpacing = 1.5.sp)
                 Text("ShiftIron", fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -204,8 +208,8 @@ private fun ExerciseListSheet(names: List<Pair<String, String>>, onDismiss: () -
     DetailSheet(onDismiss = onDismiss) {
         Text("Tonight's exercises", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         names.forEachIndexed { index, (name, prescription) ->
-            Row {
-                Text("${index + 1}. $name", modifier = Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.Top) {
+                Text("${index + 1}. $name", modifier = Modifier.weight(1f).padding(end = 8.dp))
                 Text(prescription, color = ShiftColors.Muted)
             }
         }
