@@ -45,6 +45,8 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
         rows.firstOrNull { it.date == todayIso() }?.toModel()
     }
 
+    suspend fun fuelFor(date: String): FuelDay? = db.fuel().forDate(date)?.toModel()
+
     suspend fun saveFuel(day: FuelDay) {
         val prior = db.fuel().forDate(day.date)?.toModel()
         val kept = if (day.receivedAtEpoch > 0L || prior == null) {

@@ -20,25 +20,16 @@ data class FuelBroadcast(val day: FuelDay, val explicitShift: String?)
 
 class ShiftFuelUpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent == null || intent.action != ACTION) return
+        if (intent == null) return
+        val action = intent.action
+        if (action != null && action != ACTION) return
         val update = fromIntent(intent) ?: return
         val pending = goAsync()
         val app = context.applicationContext
         thread(name = "shiftfuel-update", isDaemon = false) {
             try {
                 runBlocking(Dispatchers.IO) {
-                    val receivedAt = System.currentTimeMillis()
-                    val day = update.day.copy(
-                        receivedAtEpoch = receivedAt,
-                        receivedCalories = update.day.caloriesConsumed,
-                        receivedProtein = update.day.proteinG,
-                        receivedCarbs = update.day.carbsG,
-                        receivedFat = update.day.fatG,
-                    )
-                    val repo = Repository(app, ShiftIronDatabase.get(app))
-                    repo.saveFuel(day)
-                    acknowledge(app, day.date, receivedAt)
-                    repo.applyBroadcastShift(day.date, update.explicitShift)
+                    saveAndAck(app, update)
                 }
             } catch (error: Exception) {
                 Log.w(TAG, "ShiftFuel meal was not saved", error)
@@ -54,6 +45,57 @@ class ShiftFuelUpdateReceiver : BroadcastReceiver() {
         private const val TAG = "ShiftIron"
         private const val SHIFT_FUEL_PACKAGE = "com.shiftfuel.app"
         private const val SHIFT_FUEL_ACK_RECEIVER = "com.shiftfuel.app.ShiftFuelAckReceiver"
+        private val SHARE_URI = android.net.Uri.parse("content://com.shiftfuel.app.share/today")
+
+        /**
+         * Reads today's meal from ShiftFuel when the broadcast did not arrive.
+         * Opening ShiftIron is enough for the meal to show and for the ack to go back.
+         */
+        fun pullLatest(context: Context) {
+            val app = context.applicationContext
+            val cursor = try {
+                app.contentResolver.query(SHARE_URI, null, null, null, null)
+            } catch (error: Exception) {
+                Log.w(TAG, "ShiftFuel meal pull failed", error)
+                null
+            } ?: return
+            cursor.use {
+                if (!it.moveToFirst()) return
+                val entries = it.intColumn("entry_count")
+                if (entries <= 0) return
+                val update = fromCursor(it) ?: return
+                runBlocking(Dispatchers.IO) {
+                    val repo = Repository(app, ShiftIronDatabase.get(app))
+                    val prior = repo.fuelFor(update.day.date)
+                    if (prior != null &&
+                        prior.receivedAtEpoch > 0L &&
+                        prior.receivedCalories == update.day.caloriesConsumed &&
+                        prior.receivedProtein == update.day.proteinG &&
+                        prior.receivedCarbs == update.day.carbsG &&
+                        prior.receivedFat == update.day.fatG
+                    ) {
+                        acknowledge(app, update.day.date, prior.receivedAtEpoch)
+                        return@runBlocking
+                    }
+                    saveAndAck(app, update)
+                }
+            }
+        }
+
+        private suspend fun saveAndAck(app: Context, update: FuelBroadcast) {
+            val receivedAt = System.currentTimeMillis()
+            val day = update.day.copy(
+                receivedAtEpoch = receivedAt,
+                receivedCalories = update.day.caloriesConsumed,
+                receivedProtein = update.day.proteinG,
+                receivedCarbs = update.day.carbsG,
+                receivedFat = update.day.fatG,
+            )
+            val repo = Repository(app, ShiftIronDatabase.get(app))
+            repo.saveFuel(day)
+            acknowledge(app, day.date, receivedAt)
+            repo.applyBroadcastShift(day.date, update.explicitShift)
+        }
 
         fun acknowledge(context: Context, date: String, receivedAtEpoch: Long) {
             val intent = Intent(ACK)
@@ -97,6 +139,50 @@ class ShiftFuelUpdateReceiver : BroadcastReceiver() {
                 source = FuelDay.SOURCE_BROADCAST,
             )
             return FuelBroadcast(day, parseShiftType(intent.getStringExtra("shift_type")))
+        }
+
+        private fun fromCursor(cursor: android.database.Cursor): FuelBroadcast? {
+            val epoch = normalizeEpoch(cursor.longColumn("updated_at_epoch"))
+            val date = normalizeDate(cursor.stringColumn("date"))
+                ?: dateFromEpoch(epoch)
+                ?: todayIso()
+            val day = FuelDay(
+                date = date,
+                caloriesConsumed = cursor.intColumn("calories_consumed"),
+                calorieCeiling = cursor.optionalIntColumn("calorie_ceiling") ?: FuelTargets.KCAL,
+                proteinG = cursor.intColumn("protein_g"),
+                carbsG = cursor.intColumn("carbs_g"),
+                fatG = cursor.intColumn("fat_g"),
+                fatHardCapG = cursor.optionalIntColumn("fat_hard_cap_g") ?: FuelTargets.FAT_GUARDRAIL,
+                stepsToday = cursor.intColumn("steps_today"),
+                updatedAtEpoch = epoch,
+                source = FuelDay.SOURCE_BROADCAST,
+            )
+            return FuelBroadcast(day, parseShiftType(cursor.stringColumn("shift_type")))
+        }
+
+        private fun android.database.Cursor.stringColumn(name: String): String? {
+            val index = getColumnIndex(name)
+            if (index < 0 || isNull(index)) return null
+            return getString(index)
+        }
+
+        private fun android.database.Cursor.intColumn(name: String): Int {
+            val index = getColumnIndex(name)
+            if (index < 0 || isNull(index)) return 0
+            return getInt(index).coerceIn(0, 1_000_000)
+        }
+
+        private fun android.database.Cursor.optionalIntColumn(name: String): Int? {
+            val index = getColumnIndex(name)
+            if (index < 0 || isNull(index)) return null
+            return getInt(index).coerceIn(0, 1_000_000)
+        }
+
+        private fun android.database.Cursor.longColumn(name: String): Long {
+            val index = getColumnIndex(name)
+            if (index < 0 || isNull(index)) return 0L
+            return getLong(index).coerceAtLeast(0L)
         }
 
         private fun normalizeDate(raw: String?): String? {

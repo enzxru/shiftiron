@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch(Dispatchers.IO) {
             Repository(applicationContext, ShiftIronDatabase.get(applicationContext)).syncArchive()
+            com.shiftiron.app.fuel.ShiftFuelUpdateReceiver.pullLatest(applicationContext)
         }
         if (!SamsungHealthShare.prompted(this)) {
             lifecycleScope.launch {

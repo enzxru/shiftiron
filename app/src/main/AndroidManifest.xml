@@ -20,6 +20,7 @@
     <queries>
         <package android:name="com.vesperasoftworks.shiftfuel" />
         <package android:name="com.shiftfuel.app" />
+        <provider android:authorities="com.shiftfuel.app.share" />
         <package android:name="com.sec.android.app.shealth" />
         <package android:name="com.google.android.apps.healthdata" />
     </queries>
