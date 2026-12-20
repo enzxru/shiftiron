@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -103,8 +102,8 @@ fun ExerciseScreen(
                 imageRef = null
             }
         }
-        OutlinedTextField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(equipment, { equipment = it }, label = { Text("Equipment") }, modifier = Modifier.fillMaxWidth())
+        ShiftField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
+        ShiftField(equipment, { equipment = it }, label = { Text("Equipment") }, modifier = Modifier.fillMaxWidth())
         Text("Muscles", color = ShiftColors.Steel)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MUSCLES.forEach { muscle ->
@@ -117,8 +116,8 @@ fun ExerciseScreen(
                 )
             }
         }
-        OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(repRange, { repRange = it }, label = { Text("Rep range") }, modifier = Modifier.fillMaxWidth())
+        ShiftField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
+        ShiftField(repRange, { repRange = it }, label = { Text("Rep range") }, modifier = Modifier.fillMaxWidth())
         MotionText("Sets $sets", fontWeight = FontWeight.SemiBold)
         RowSteppers({ if (sets > 1) sets -= 1 }, { if (sets < 8) sets += 1 })
         MotionText("Rest ${rest}s", fontWeight = FontWeight.SemiBold)
@@ -190,7 +189,7 @@ fun ExerciseScreen(
         DetailSheet(onDismiss = { showCues = false }) {
             Text("Cues", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             Text("One cue per line. They show on the workout screen from the Cues button.", color = ShiftColors.Muted)
-            OutlinedTextField(
+            ShiftField(
                 cues,
                 { cues = it },
                 label = { Text("Cues, one per line") },

@@ -119,7 +119,7 @@ object WearBridge {
                 .find { it.exerciseId == log.exerciseId }
                 ?.sets
                 ?.find { it.id == log.setId }
-            if (set == null || set.completed) return@edit current
+            if (set == null || set.completed || !com.shiftiron.app.data.setReadyToLog(set.weight, set.reps)) return@edit current
             logged = true
             current.copy(
                 sessions = current.sessions.map { item ->

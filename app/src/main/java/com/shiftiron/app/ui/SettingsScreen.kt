@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -78,7 +77,7 @@ fun SettingsScreen(state: AppState, vm: ShiftIronViewModel) {
                     "10:45 PM",
                     outline = state.settings.reminderTime != "22:45",
                 ) { vm.updateSettings({ it.copy(reminderTime = "22:45") }, reschedule = true) }
-                OutlinedTextField(
+                ShiftField(
                     custom,
                     { custom = it },
                     label = { Text("Custom time") },

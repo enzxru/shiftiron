@@ -67,6 +67,7 @@ data class SettingsEntity(
     val patrolDismissedOn: String,
     val activeSessionId: String?,
     val lastReminderOn: String,
+    @ColumnInfo(defaultValue = "''") val shiftSetOn: String = "",
 )
 
 fun Exercise.toEntity(sortIndex: Int) = ExerciseEntity(
@@ -155,6 +156,7 @@ fun Settings.toEntity() = SettingsEntity(
     activeProgramId = activeProgramId,
     shiftLoad = shiftLoad,
     shiftSource = shiftSource,
+    shiftSetOn = shiftSetOn,
     reminderEnabled = reminderEnabled,
     reminderTime = reminderTime,
     restSeconds = restSeconds,
@@ -222,6 +224,7 @@ fun SettingsEntity.toModel() = Settings(
     activeProgramId = activeProgramId,
     shiftLoad = com.shiftiron.app.domain.normalizeShift(shiftLoad),
     shiftSource = shiftSource,
+    shiftSetOn = shiftSetOn,
     reminderEnabled = reminderEnabled,
     reminderTime = reminderTime,
     restSeconds = restSeconds,

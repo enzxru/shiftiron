@@ -11,6 +11,7 @@ import com.shiftiron.app.data.cloneProgram
 import com.shiftiron.app.data.logSet
 import com.shiftiron.app.data.nextActiveId
 import com.shiftiron.app.data.patchProgram
+import com.shiftiron.app.data.setReadyToLog
 import com.shiftiron.app.domain.blankSet
 import com.shiftiron.app.domain.deferHeavy
 import com.shiftiron.app.domain.dayAt
@@ -78,6 +79,7 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
     private val snapshots = flow {
         repo.ensureSeeded()
         repo.syncArchive()
+        repo.ensureTodayShift()
         ReminderScheduler.refresh(getApplication())
         emitAll(repo.observe())
     }.flowOn(Dispatchers.IO)
@@ -138,9 +140,7 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
                 source = FuelDay.SOURCE_MANUAL,
             )
             repo.saveFuel(saved)
-            if (repo.read().settings.shiftSource != ShiftSource.MANUAL && repo.read().settings.shiftSource != ShiftSource.BROADCAST) {
-                repo.inferShiftFromSteps(saved.stepsToday)
-            }
+            repo.ensureTodayShift()
             message.value = "Today's fuel is saved on this phone."
         }
     }
@@ -150,6 +150,7 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
             settings = current.settings.copy(
                 shiftLoad = normalizeShift(load),
                 shiftSource = ShiftSource.MANUAL,
+                shiftSetOn = todayIso(),
             ),
         )
     }
@@ -294,6 +295,13 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun logSet(sessionId: String, exerciseId: String, setId: String, restSeconds: Int) {
+        val session = state.value.sessions.find { it.id == sessionId } ?: return
+        val set = session.exercises.find { it.exerciseId == exerciseId }?.sets?.find { it.id == setId } ?: return
+        if (set.completed) return
+        if (!setReadyToLog(set.weight, set.reps)) {
+            note("Enter weight and reps before logging this set.")
+            return
+        }
         mutate { current ->
             current.patchSession(sessionId) { logSet(it, exerciseId, setId) }
         }

@@ -1,5 +1,6 @@
 package com.shiftiron.app
 
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -27,6 +28,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.parseColor("#0E1116")),
             navigationBarStyle = SystemBarStyle.dark(Color.parseColor("#0E1116")),
@@ -49,6 +51,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch(Dispatchers.IO) {
             Repository(applicationContext, ShiftIronDatabase.get(applicationContext)).syncArchive()
+            com.shiftiron.app.fuel.ShiftFuelUpdateReceiver.pullLatest(applicationContext)
         }
         if (!SamsungHealthShare.prompted(this)) {
             lifecycleScope.launch {
