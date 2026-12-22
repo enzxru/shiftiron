@@ -49,9 +49,20 @@ export function ExerciseSheet({
               endLabel={diagram.endLabel}
               motion={diagram.motion}
             />
-            <p className="text-sm text-steel">
-              {exercise.muscles.map((muscle) => MUSCLE_LABEL[muscle]).join(" · ") || "Add target muscles in the editor."}
-            </p>
+            {exercise.muscles.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {exercise.muscles.map((muscle) => (
+                  <span
+                    key={muscle}
+                    className="rounded-full border border-cyan/35 bg-cyan/10 px-2.5 py-1 text-xs font-medium text-cyan"
+                  >
+                    {MUSCLE_LABEL[muscle]}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-steel">Add target muscles in the editor.</p>
+            )}
             <ol className="list-decimal space-y-2 pl-5 text-sm leading-6">
               {exercise.cues.map((cue) => (
                 <li key={cue}>{cue}</li>
