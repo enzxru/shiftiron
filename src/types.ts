@@ -21,6 +21,7 @@ export type Gear =
   | { type: "cable"; anchor: "high" | "mid" | "low" }
   | { type: "belt" }
   | { type: "pullup" }
+  | { type: "none" }
   | {
       type: "machine";
       pad: "seat" | "back" | "legpress" | "ghd" | "reverse-hyper" | "hip";

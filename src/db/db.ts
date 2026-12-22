@@ -112,21 +112,114 @@ async function write(snapshot: Snapshot): Promise<void> {
   await tx.done;
 }
 
+const LOWER_B_MIGRATION_KEY = "migration:lower-b-no-machine-v1";
+const LEGACY_LOWER_B_ORDER = [
+  "ex-rdl",
+  "ex-reverse-hyper",
+  "ex-bulgarian",
+  "ex-ghd",
+  "ex-hip-abduction",
+];
+const UPDATED_LOWER_B_ORDER = [
+  "ex-rdl",
+  "ex-bulgarian",
+  "ex-glute-bridge",
+  "ex-hamstring-walkout",
+  "ex-hip-abduction",
+];
+const LOWER_B_REPLACEMENTS: Record<string, string> = {
+  "ex-reverse-hyper": "ex-glute-bridge",
+  "ex-ghd": "ex-hamstring-walkout",
+};
+
+function migrateLowerB(snapshot: Snapshot): { snapshot: Snapshot; changed: boolean } {
+  const replacementIds = Object.values(LOWER_B_REPLACEMENTS);
+  const existingIds = new Set(snapshot.exercises.map((exercise) => exercise.id));
+  const additions = SEED_EXERCISES.filter(
+    (exercise) => replacementIds.includes(exercise.id) && !existingIds.has(exercise.id),
+  );
+
+  let changed = additions.length > 0;
+  const programs = snapshot.programs.map((program) => {
+    let programChanged = false;
+    const days = program.days.map((day) => {
+      if (
+        day.exerciseIds.length === LEGACY_LOWER_B_ORDER.length &&
+        day.exerciseIds.every((id, index) => id === LEGACY_LOWER_B_ORDER[index])
+      ) {
+        programChanged = true;
+        return { ...day, exerciseIds: [...UPDATED_LOWER_B_ORDER] };
+      }
+      if (!day.exerciseIds.some((id) => id in LOWER_B_REPLACEMENTS)) return day;
+      const seen = new Set<string>();
+      const nextIds: string[] = [];
+      for (const id of day.exerciseIds) {
+        const mapped = LOWER_B_REPLACEMENTS[id] ?? id;
+        if (!seen.has(mapped)) {
+          seen.add(mapped);
+          nextIds.push(mapped);
+        }
+      }
+      programChanged = true;
+      return { ...day, exerciseIds: nextIds };
+    });
+    if (!programChanged) return program;
+    changed = true;
+    return { ...program, days };
+  });
+
+  const activeSession = snapshot.sessions.find(
+    (session) => session.id === snapshot.settings.activeSessionId && !session.completed,
+  );
+  const keptLegacyIds = new Set<string>();
+  for (const program of programs) {
+    for (const day of program.days) {
+      for (const id of day.exerciseIds) {
+        if (id in LOWER_B_REPLACEMENTS) keptLegacyIds.add(id);
+      }
+    }
+  }
+  if (activeSession) {
+    for (const item of activeSession.exercises) {
+      if (item.exerciseId in LOWER_B_REPLACEMENTS) keptLegacyIds.add(item.exerciseId);
+    }
+  }
+
+  const exercises = [...snapshot.exercises, ...additions].filter((exercise) => {
+    if (!(exercise.id in LOWER_B_REPLACEMENTS)) return true;
+    if (keptLegacyIds.has(exercise.id)) return true;
+    changed = true;
+    return false;
+  });
+
+  if (!changed) return { snapshot, changed: false };
+  return {
+    changed: true,
+    snapshot: {
+      ...snapshot,
+      exercises,
+      programs,
+    },
+  };
+}
+
 export async function loadSnapshot(): Promise<Snapshot> {
   const db = await open();
   const seeded = await db.get("kv", "seeded");
   if (!seeded) {
     const snapshot = freshSnapshot();
     await saveSnapshot(snapshot);
+    await db.put("kv", true, LOWER_B_MIGRATION_KEY);
     return snapshot;
   }
-  const [exercises, programs, sessions, settingsValue, reminderValue] =
+  const [exercises, programs, sessions, settingsValue, reminderValue, migratedLowerB] =
     await Promise.all([
       db.getAll("exercises"),
       db.getAll("programs"),
       db.getAll("sessions"),
       db.get("kv", "settings"),
       db.get("kv", "reminder"),
+      db.get("kv", LOWER_B_MIGRATION_KEY),
     ]);
   const settings = isSettings(settingsValue)
     ? settingsValue
@@ -143,13 +236,22 @@ export async function loadSnapshot(): Promise<Snapshot> {
   if (reminder.lastFiredOn > settings.lastReminderOn) {
     settings.lastReminderOn = reminder.lastFiredOn;
   }
-  return {
+  const loaded: Snapshot = {
     exercises,
     programs,
     sessions,
     settings,
     reminder,
   };
+  if (!migratedLowerB) {
+    const { snapshot, changed } = migrateLowerB(loaded);
+    if (changed) {
+      await saveSnapshot(snapshot);
+    }
+    await db.put("kv", true, LOWER_B_MIGRATION_KEY);
+    return snapshot;
+  }
+  return loaded;
 }
 
 function isSettings(value: unknown): value is Settings {

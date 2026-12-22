@@ -128,8 +128,9 @@ function jointReading(pose: Pose): string {
     return `Knee ${n}° · deep`;
   }
   if (angle.at === "hip") {
-    if (n < 30) return `Hip ${n}° · standing tall`;
-    if (n < 70) return `Hip ${n}° · hinging`;
+    const supine = pose.torso <= -60;
+    if (n < 30) return `Hip ${n}° · ${supine ? "extended" : "standing tall"}`;
+    if (n < 70) return `Hip ${n}° · ${supine ? "hips low" : "hinging"}`;
     return `Hip ${n}° · folded`;
   }
   if (angle.at === "shoulder") {
@@ -145,7 +146,11 @@ function jointReading(pose: Pose): string {
 function arcValue(pose: Pose): { label: string; value: number; at: "knee" | "hip" | "elbow" | "shoulder" } {
   if (pose.arc === "knee") return { label: "knee", value: Math.round(pose.kneeL), at: "knee" };
   if (pose.arc === "hip") {
-    return { label: "hip", value: Math.round(Math.abs(pose.thighL - pose.torso)), at: "hip" };
+    const value =
+      pose.torso <= -60
+        ? Math.abs(pose.thighL + pose.torso)
+        : Math.abs(pose.thighL - pose.torso);
+    return { label: "hip", value: Math.round(value), at: "hip" };
   }
   if (pose.arc === "shoulder") {
     return { label: "shoulder", value: Math.round(Math.abs(pose.armL)), at: "shoulder" };
