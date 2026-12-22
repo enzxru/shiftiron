@@ -36,6 +36,8 @@ export function ExerciseForm({
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
+  const [setsText, setSetsText] = useState(String(initial.defaultSets));
+  const [restText, setRestText] = useState(String(initial.restSeconds));
   const [cueText, setCueText] = useState(initial.cues.join("\n"));
   const [imageError, setImageError] = useState<string | null>(null);
 
@@ -54,9 +56,17 @@ export function ExerciseForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (!draft.name.trim()) return;
+        const parsedSets = Number(setsText);
+        const parsedRest = Number(restText);
         onSave({
           ...draft,
           name: draft.name.trim(),
+          defaultSets: Number.isFinite(parsedSets) && parsedSets > 0
+            ? Math.min(8, Math.max(1, Math.round(parsedSets)))
+            : initial.defaultSets,
+          restSeconds: Number.isFinite(parsedRest) && parsedRest > 0
+            ? Math.min(600, Math.max(15, Math.round(parsedRest)))
+            : initial.restSeconds,
           cues: cueText
             .split("\n")
             .map((line) => line.trim())
@@ -72,7 +82,7 @@ export function ExerciseForm({
           value={draft.name}
           onChange={(event) => setDraft({ ...draft, name: event.target.value })}
           required
-          className="h-12"
+          className="h-12 rounded-xl bg-obsidian px-3"
         />
       </div>
       <div className="grid gap-1.5">
@@ -81,7 +91,7 @@ export function ExerciseForm({
           id="ex-gear"
           value={draft.equipment}
           onChange={(event) => setDraft({ ...draft, equipment: event.target.value })}
-          className="h-12"
+          className="h-12 rounded-xl bg-obsidian px-3"
         />
       </div>
       <fieldset>
@@ -109,14 +119,9 @@ export function ExerciseForm({
           <Input
             id="ex-sets"
             inputMode="numeric"
-            value={String(draft.defaultSets)}
-            onChange={(event) =>
-              setDraft({
-                ...draft,
-                defaultSets: Math.min(8, Math.max(1, Number(event.target.value) || 1)),
-              })
-            }
-            className="h-12"
+            value={setsText}
+            onChange={(event) => setSetsText(event.target.value.replace(/[^\d]/g, ""))}
+            className="nums h-12 rounded-xl bg-obsidian px-3"
           />
         </div>
         <div className="grid gap-1.5">
@@ -125,7 +130,7 @@ export function ExerciseForm({
             id="ex-reps"
             value={draft.repRange}
             onChange={(event) => setDraft({ ...draft, repRange: event.target.value })}
-            className="h-12"
+            className="h-12 rounded-xl bg-obsidian px-3"
           />
         </div>
         <div className="grid gap-1.5">
@@ -133,14 +138,9 @@ export function ExerciseForm({
           <Input
             id="ex-rest"
             inputMode="numeric"
-            value={String(draft.restSeconds)}
-            onChange={(event) =>
-              setDraft({
-                ...draft,
-                restSeconds: Math.min(600, Math.max(15, Number(event.target.value) || 90)),
-              })
-            }
-            className="h-12"
+            value={restText}
+            onChange={(event) => setRestText(event.target.value.replace(/[^\d]/g, ""))}
+            className="nums h-12 rounded-xl bg-obsidian px-3"
           />
         </div>
       </div>
@@ -155,7 +155,7 @@ export function ExerciseForm({
               load: event.target.value === "bodyweight" ? "bodyweight" : "weight",
             })
           }
-          className="h-12 rounded-lg border border-input bg-transparent px-3"
+          className="h-12 w-full min-w-0 rounded-xl border border-input bg-obsidian px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <option value="weight">External weight</option>
           <option value="bodyweight">Bodyweight</option>
@@ -167,7 +167,7 @@ export function ExerciseForm({
           id="ex-diagram"
           value={draft.diagramId}
           onChange={(event) => setDraft({ ...draft, diagramId: event.target.value })}
-          className="h-12 rounded-lg border border-input bg-transparent px-3"
+          className="h-12 w-full min-w-0 rounded-xl border border-input bg-obsidian px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {DIAGRAMS.map((diagram) => (
             <option key={diagram.id} value={diagram.id}>
@@ -182,7 +182,7 @@ export function ExerciseForm({
           id="ex-cues"
           value={cueText}
           onChange={(event) => setCueText(event.target.value)}
-          className="min-h-24"
+          className="min-h-24 rounded-xl bg-obsidian"
         />
       </div>
       <div className="grid gap-1.5">
@@ -191,17 +191,25 @@ export function ExerciseForm({
           id="ex-notes"
           value={draft.notes}
           onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
+          className="rounded-xl bg-obsidian"
         />
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="ex-photo">Reference photo</Label>
-        <Input
+        <span className="text-sm font-medium">Reference photo</span>
+        <label
+          htmlFor="ex-photo"
+          className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-input bg-input/30 px-4 text-base font-medium transition-all select-none hover:bg-input/50"
+        >
+          {isStoredImage(draft.customImage) ? "Replace photo" : "Choose photo"}
+        </label>
+        <input
           id="ex-photo"
           type="file"
           accept="image/*"
-          className="h-12"
+          className="sr-only"
           onChange={(event) => {
             const file = event.target.files?.[0];
+            event.target.value = "";
             if (!file) return;
             readExerciseImage(file)
               .then((customImage) => {
@@ -220,6 +228,7 @@ export function ExerciseForm({
             <Button
               type="button"
               variant="outline"
+              size="touch"
               onClick={() => setDraft({ ...draft, customImage: null })}
             >
               Remove photo
@@ -228,7 +237,7 @@ export function ExerciseForm({
         ) : null}
       </div>
       <div className="flex gap-2 pt-1">
-        <Button type="button" variant="outline" className="h-12 flex-1" onClick={onCancel}>
+        <Button type="button" variant="outline" size="touch" className="flex-1" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" size="touch" className="flex-1">

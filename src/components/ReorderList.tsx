@@ -12,7 +12,7 @@ export function ReorderList({
   render: (index: number) => ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       {ids.map((id, index) => (
         <ReorderRow key={id} index={index} count={ids.length} onMove={onMove}>
           {render(index)}
@@ -42,12 +42,12 @@ function ReorderRow({
       className="flex items-stretch gap-2"
       style={{ transform: offset ? `translateY(${offset}px)` : undefined }}
     >
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col justify-center gap-1">
         <Button
           type="button"
           variant="outline"
           size="icon"
-          className="size-11"
+          className="size-9 rounded-lg"
           aria-label="Move up"
           disabled={index === 0}
           onClick={() => onMove(index, index - 1)}
@@ -56,7 +56,7 @@ function ReorderRow({
         </Button>
         <button
           type="button"
-          className="flex size-11 items-center justify-center rounded-lg border border-border text-steel"
+          className="flex size-9 touch-none items-center justify-center rounded-lg border border-border text-steel select-none"
           aria-label="Drag to reorder"
           onPointerDown={(event) => {
             origin.current = index;
@@ -85,6 +85,12 @@ function ReorderRow({
             }
             setOffset(0);
           }}
+          onPointerCancel={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              event.currentTarget.releasePointerCapture(event.pointerId);
+            }
+            setOffset(0);
+          }}
         >
           <GripVertical className="size-4" />
         </button>
@@ -92,7 +98,7 @@ function ReorderRow({
           type="button"
           variant="outline"
           size="icon"
-          className="size-11"
+          className="size-9 rounded-lg"
           aria-label="Move down"
           disabled={index === count - 1}
           onClick={() => onMove(index, index + 1)}

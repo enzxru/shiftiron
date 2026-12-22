@@ -83,7 +83,8 @@ export function SettingsScreen() {
           <Button
             type="button"
             variant={store.settings.reminderTime === "22:15" ? "default" : "outline"}
-            className="h-12 flex-1"
+            size="touch"
+            className="flex-1"
             onClick={() => store.updateSettings({ reminderTime: "22:15" })}
           >
             10:15 PM
@@ -91,7 +92,8 @@ export function SettingsScreen() {
           <Button
             type="button"
             variant={store.settings.reminderTime === "22:45" ? "default" : "outline"}
-            className="h-12 flex-1"
+            size="touch"
+            className="flex-1"
             onClick={() => store.updateSettings({ reminderTime: "22:45" })}
           >
             10:45 PM
@@ -104,7 +106,7 @@ export function SettingsScreen() {
             type="time"
             value={store.settings.reminderTime}
             onChange={(event) => store.updateSettings({ reminderTime: event.target.value })}
-            className="h-12"
+            className="h-12 w-full rounded-xl bg-obsidian px-3"
           />
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Permission: {permission}</p>
@@ -115,12 +117,12 @@ export function SettingsScreen() {
           <Button
             type="button"
             variant="outline"
-            className="h-12"
+            size="touch"
             onClick={() => store.updateSettings({ reminderEnabled: !store.settings.reminderEnabled })}
           >
             {store.settings.reminderEnabled ? "Turn reminder off" : "Turn reminder on"}
           </Button>
-          <Button type="button" variant="outline" className="h-12" onClick={() => void test()}>
+          <Button type="button" variant="outline" size="touch" onClick={() => void test()}>
             Send test notification
           </Button>
         </div>
@@ -136,14 +138,17 @@ export function SettingsScreen() {
           <Button type="button" size="touch" onClick={download}>
             Export JSON
           </Button>
-          <Label htmlFor="import-file" className="sr-only">
+          <label
+            htmlFor="import-file"
+            className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-input bg-input/30 px-4 text-base font-medium transition-all select-none hover:bg-input/50"
+          >
             Import JSON
-          </Label>
-          <Input
+          </label>
+          <input
             id="import-file"
             type="file"
             accept="application/json"
-            className="h-12"
+            className="sr-only"
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
@@ -168,7 +173,7 @@ export function SettingsScreen() {
           <Button
             type="button"
             size="touch"
-            className="mt-3"
+            className="mt-3 w-full"
             onClick={() => {
               void install.prompt().then(() => setInstall(null));
             }}

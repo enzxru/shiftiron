@@ -42,8 +42,12 @@ export function HistoryScreen() {
                 <span>
                 <p className="text-xs tracking-wide text-steel uppercase">{formatShortDate(session.date)}</p>
                 <h2 className="mt-1 text-lg font-semibold">{session.dayName}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {session.programName} · {shiftLabel(session.shiftLoad)} · {session.completed ? "Finished" : "In progress"}
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
+                  <span>{session.programName}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{shiftLabel(session.shiftLoad)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{session.completed ? "Finished" : "In progress"}</span>
                 </p>
                 {volume > 0 ? (
                   <p className="nums mt-1 text-sm text-cyan">{trimNumber(volume)} lb volume</p>
@@ -64,11 +68,11 @@ export function HistoryScreen() {
                         if (event.target.value) store.setSessionDate(session.id, event.target.value);
                       }}
                       className="nums h-11 rounded-xl border border-input bg-obsidian px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                      style={{ colorScheme: "dark" }}
                     />
                   </label>
                   {session.exercises.map((exercise) => {
                     const done = exercise.sets.filter((set) => set.completed);
+                    const load = store.exerciseById(exercise.exerciseId)?.load;
                     return (
                     <div key={exercise.exerciseId}>
                       <p className="font-medium">{exercise.name}</p>
@@ -78,7 +82,7 @@ export function HistoryScreen() {
                       <ul className="mt-1 space-y-1 text-sm text-muted-foreground">
                         {done.map((set) => (
                           <li key={set.id} className="nums">
-                            {formatSetLoad(set.weight, set.reps)} · RIR {set.rir ?? "—"}
+                            {formatSetLoad(set.weight, set.reps, load)} · RIR {set.rir ?? "—"}
                             {set.note ? ` · ${set.note}` : ""}
                           </li>
                         ))}
@@ -93,7 +97,8 @@ export function HistoryScreen() {
                       <Button
                         type="button"
                         variant="destructive"
-                        className="h-11 flex-1"
+                        size="touch"
+                        className="flex-1"
                         onClick={() => {
                           store.discardSession(session.id);
                           setPendingDelete(null);
@@ -101,12 +106,12 @@ export function HistoryScreen() {
                       >
                         Delete session
                       </Button>
-                      <Button type="button" variant="outline" className="h-11 flex-1" onClick={() => setPendingDelete(null)}>
+                      <Button type="button" variant="outline" size="touch" className="flex-1" onClick={() => setPendingDelete(null)}>
                         Cancel
                       </Button>
                     </div>
                   ) : (
-                    <Button type="button" variant="ghost" className="h-11" onClick={() => setPendingDelete(session.id)}>
+                    <Button type="button" variant="outline" size="touch" className="w-full" onClick={() => setPendingDelete(session.id)}>
                       Delete this session
                     </Button>
                   )}

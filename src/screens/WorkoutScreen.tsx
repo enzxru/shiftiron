@@ -58,7 +58,7 @@ export function WorkoutScreen({ onDone }: { onDone: () => void }) {
             style={{ colorScheme: "dark" }}
           />
         </label>
-        <p className="text-sm text-muted-foreground">Leave 1–2 RIR. Fat hard stop 85 g after you eat.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Leave 1–2 RIR. Fat hard stop 85 g after you eat.</p>
       </header>
       <RestBanner />
       {session.exercises.map((block) => {
@@ -100,7 +100,8 @@ export function WorkoutScreen({ onDone }: { onDone: () => void }) {
             <Button
               type="button"
               variant="destructive"
-              className="h-12 flex-1"
+              size="touch"
+              className="flex-1"
               onClick={() => {
                 store.discardSession(session.id);
                 store.setRestUntil(null);
@@ -109,13 +110,13 @@ export function WorkoutScreen({ onDone }: { onDone: () => void }) {
             >
               Discard
             </Button>
-            <Button type="button" variant="outline" className="h-12 flex-1" onClick={() => setConfirmDiscard(false)}>
+            <Button type="button" variant="outline" size="touch" className="flex-1" onClick={() => setConfirmDiscard(false)}>
               Keep logging
             </Button>
           </div>
         </div>
       ) : (
-        <Button type="button" variant="ghost" className="h-11" onClick={() => setConfirmDiscard(true)}>
+        <Button type="button" variant="ghost" size="touch" onClick={() => setConfirmDiscard(true)}>
           Discard session
         </Button>
       )}
@@ -160,19 +161,19 @@ function ExerciseCard({
           <span className="block text-lg font-semibold">{name}</span>
           <span className="mt-1 block text-sm text-steel">{previousText}</span>
         </span>
-        <span className="nums rounded-full bg-obsidian px-2 py-1 text-xs text-cyan">
+        <span className="nums shrink-0 rounded-full bg-obsidian px-2.5 py-1 text-xs text-cyan">
           {done}/{sets.length}
         </span>
       </button>
       {open ? (
         <div className="mt-3 flex flex-col gap-3">
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" className="h-11 flex-1" onClick={onDemo}>
-              Demo
-            </Button>
-            <p className="flex flex-1 items-center text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">
               {template ? `${template.repRange} · rest ${template.restSeconds}s` : "Custom"}
             </p>
+            <Button type="button" variant="outline" className="h-10 rounded-xl px-4 text-sm" onClick={onDemo}>
+              Demo
+            </Button>
           </div>
           {sets.map((set, index) => (
             <SetRow
@@ -189,7 +190,7 @@ function ExerciseCard({
               onRemove={() => store.removeSet(session.id, exerciseId, set.id)}
             />
           ))}
-          <Button type="button" variant="outline" className="h-11" onClick={() => store.addSet(session.id, exerciseId)}>
+          <Button type="button" variant="outline" size="touch" onClick={() => store.addSet(session.id, exerciseId)}>
             Add set
           </Button>
           <Textarea
@@ -286,7 +287,7 @@ function SetRow({
         <p className="mb-1 text-xs tracking-wide text-muted-foreground uppercase" id={`rir-${set.id}`}>
           Reps in reserve
         </p>
-        <div role="radiogroup" aria-labelledby={`rir-${set.id}`} className="grid grid-cols-5 gap-1">
+        <div role="radiogroup" aria-labelledby={`rir-${set.id}`} className="grid grid-cols-5 gap-1.5">
           {[0, 1, 2, 3, 4].map((choice) => (
             <button
               key={choice}
@@ -345,7 +346,9 @@ function TapValue({
   onChange: (value: number) => void;
 }) {
   const valueRef = useRef(value);
-  valueRef.current = value;
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
   const timers = useRef<{ delay?: number; repeat?: number }>({});
   const stop = () => {
     window.clearTimeout(timers.current.delay);
@@ -370,11 +373,11 @@ function TapValue({
   return (
     <div className="mt-3">
       <p className="text-xs tracking-wide text-muted-foreground uppercase">{label}</p>
-      <div className="mt-1 grid grid-cols-[4.75rem_1fr_4.75rem] items-center gap-2">
+      <div className="mt-1 grid grid-cols-[4.5rem_1fr_4.5rem] items-center gap-2">
         <button
           type="button"
           aria-label={`Decrease ${label}`}
-          className="h-16 touch-none rounded-2xl bg-secondary text-3xl font-semibold select-none"
+          className="h-14 touch-none rounded-xl bg-secondary text-2xl font-semibold select-none"
           onPointerDown={start(-1)}
           onPointerUp={stop}
           onPointerLeave={stop}
@@ -383,14 +386,14 @@ function TapValue({
         >
           −
         </button>
-        <p className="nums text-center text-4xl leading-none" aria-live="polite">
+        <p className="nums text-center text-3xl leading-none" aria-live="polite">
           {value == null ? empty : trimNumber(value)}
           {unit && value != null ? <span className="ml-1 text-base text-muted-foreground">{unit}</span> : null}
         </p>
         <button
           type="button"
           aria-label={`Increase ${label}`}
-          className="h-16 touch-none rounded-2xl bg-cyan text-3xl font-semibold text-primary-foreground select-none"
+          className="h-14 touch-none rounded-xl bg-cyan text-2xl font-semibold text-primary-foreground select-none"
           onPointerDown={start(1)}
           onPointerUp={stop}
           onPointerLeave={stop}
@@ -407,36 +410,38 @@ function TapValue({
 function RestBanner() {
   const store = useStore();
   const until = store.restUntil;
-  const [now, setNow] = useState(() => Date.now());
+  const [remaining, setRemaining] = useState(0);
   const fired = useRef(false);
 
   useEffect(() => {
     if (!until) return;
     fired.current = false;
-    const timer = window.setInterval(() => setNow(Date.now()), 200);
+    const sync = () => {
+      const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      setRemaining(left);
+      if (left <= 0 && !fired.current) {
+        fired.current = true;
+        store.setRestUntil(null);
+        alertRestDone();
+      }
+    };
+    sync();
+    const timer = window.setInterval(sync, 200);
     return () => window.clearInterval(timer);
-  }, [until]);
+  }, [until, store]);
 
-  useEffect(() => {
-    if (!until || fired.current) return;
-    if (Date.now() < until) return;
-    fired.current = true;
-    store.setRestUntil(null);
-    alertRestDone();
-  }, [until, now, store]);
-
-  if (!until) return null;
-  const remaining = Math.max(0, Math.ceil((until - now) / 1000));
-  if (remaining <= 0) return null;
+  if (!until || remaining <= 0) return null;
   return (
-    <div className="sticky top-2 z-30 flex items-center justify-between rounded-2xl bg-cyan px-4 py-3 text-primary-foreground shadow-lg">
-      <div>
-        <p className="text-xs tracking-wide uppercase">Rest</p>
-        <p className="nums text-3xl font-semibold">{formatMinutes(remaining)}</p>
+    <div className="sticky top-0 z-30 -mx-4 bg-obsidian/95 px-4 py-2 backdrop-blur">
+      <div className="flex items-center justify-between rounded-xl bg-cyan px-4 py-3 text-primary-foreground shadow-lg">
+        <div>
+          <p className="text-xs tracking-wide uppercase">Rest</p>
+          <p className="nums text-3xl font-semibold">{formatMinutes(remaining)}</p>
+        </div>
+        <Button type="button" variant="secondary" size="touch" onClick={() => store.setRestUntil(null)}>
+          Skip
+        </Button>
       </div>
-      <Button type="button" variant="secondary" className="h-12" onClick={() => store.setRestUntil(null)}>
-        Skip
-      </Button>
     </div>
   );
 }

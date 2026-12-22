@@ -27,10 +27,16 @@ export function TodayScreen({
   const queued = store.nextDay;
   const day = program?.days.find((item) => item.id === dayId) ?? queued;
   const loggingPast = sessionDate < todayISO();
+  const isQueuedDay = Boolean(day && queued && day.id === queued.id);
+  const canDefer = Boolean(!loggingPast && isQueuedDay && day?.lowerBodyHeavy);
   const patrolWarn =
+    canDefer &&
     store.settings.shiftLoad === "patrol" &&
-    Boolean(day?.lowerBodyHeavy) &&
     store.settings.patrolDismissedOn !== todayISO();
+  const handleDefer = () => {
+    setDayId(null);
+    store.deferHeavyDay();
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -70,7 +76,7 @@ export function TodayScreen({
 
       <section className="rounded-2xl border border-border bg-card p-4">
         <p className="text-[11px] tracking-[0.18em] text-steel uppercase">
-          {loggingPast || (day && queued && day.id !== queued.id) ? "Logging" : "Up next"}
+          {loggingPast || !isQueuedDay ? "Logging" : "Up next"}
         </p>
         {program && day ? (
           <>
@@ -89,7 +95,7 @@ export function TodayScreen({
                     <span>
                       {index + 1}. {exercise?.name ?? "Missing exercise"}
                     </span>
-                    <span className="nums text-muted-foreground">
+                    <span className="nums shrink-0 text-muted-foreground">
                       {exercise ? `${exercise.defaultSets}×${exercise.repRange}` : ""}
                     </span>
                   </li>
@@ -112,10 +118,10 @@ export function TodayScreen({
               Vehicle patrol already put ~10,000 steps on the legs. This is a heavy lower day. Defer it one tap, or train it anyway and keep 2 reps in reserve.
             </p>
             <div className="mt-3 flex gap-2">
-              <Button type="button" size="touch" className="flex-1" onClick={store.deferHeavyDay}>
+              <Button type="button" size="touch" className="flex-1" onClick={handleDefer}>
                 Defer tonight
               </Button>
-              <Button type="button" variant="outline" className="h-12 flex-1" onClick={store.dismissPatrol}>
+              <Button type="button" variant="outline" size="touch" className="flex-1" onClick={store.dismissPatrol}>
                 Train it
               </Button>
             </div>
@@ -141,8 +147,7 @@ export function TodayScreen({
                   const next = event.target.value;
                   if (next) setSessionDate(next);
                 }}
-                className="nums h-12 rounded-xl border border-input bg-obsidian px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                style={{ colorScheme: "dark" }}
+                className="nums h-12 w-full min-w-0 rounded-xl border border-input bg-obsidian px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               />
               {program && program.days.length > 1 ? (
                 <>
@@ -153,7 +158,7 @@ export function TodayScreen({
                     id="session-day"
                     value={day?.id ?? ""}
                     onChange={(event) => setDayId(event.target.value)}
-                    className="h-12 rounded-xl border border-input bg-obsidian px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="h-12 w-full min-w-0 rounded-xl border border-input bg-obsidian px-3 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     {program.days.map((item) => (
                       <option key={item.id} value={item.id}>
@@ -179,12 +184,12 @@ export function TodayScreen({
               </Button>
             </>
           )}
-          {!patrolWarn && day?.lowerBodyHeavy ? (
-            <Button type="button" variant="outline" className="h-12" onClick={store.deferHeavyDay}>
+          {!patrolWarn && canDefer ? (
+            <Button type="button" variant="outline" size="touch" onClick={handleDefer}>
               Swap with the next lighter day
             </Button>
           ) : null}
-          <Button type="button" variant="ghost" className="h-11" onClick={onPlans}>
+          <Button type="button" variant="ghost" size="touch" onClick={onPlans}>
             Edit plans
           </Button>
         </div>

@@ -57,21 +57,21 @@ export function ProgramsScreen({
               <p className="mt-2 text-sm leading-6 text-steel">{program.description}</p>
             ) : null}
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button type="button" size="touch" onClick={() => onOpenProgram(program.id)}>
+              <Button type="button" className="h-11 rounded-xl px-4 text-sm font-medium" onClick={() => onOpenProgram(program.id)}>
                 Edit
               </Button>
               {store.settings.activeProgramId !== program.id && !program.archived ? (
-                <Button type="button" variant="outline" className="h-12" onClick={() => store.setActiveProgram(program.id)}>
+                <Button type="button" variant="outline" className="h-11 rounded-xl px-4 text-sm" onClick={() => store.setActiveProgram(program.id)}>
                   Make active
                 </Button>
               ) : null}
-              <Button type="button" variant="outline" className="h-12" onClick={() => store.duplicateProgram(program.id)}>
+              <Button type="button" variant="outline" className="h-11 rounded-xl px-4 text-sm" onClick={() => store.duplicateProgram(program.id)}>
                 Duplicate
               </Button>
               <Button
                 type="button"
-                variant="ghost"
-                className="h-12"
+                variant="outline"
+                className="h-11 rounded-xl px-4 text-sm text-muted-foreground"
                 onClick={() => store.setArchived(program.id, !program.archived)}
               >
                 {program.archived ? "Restore" : "Archive"}
@@ -81,7 +81,7 @@ export function ProgramsScreen({
         ))
       )}
       {archivedCount > 0 ? (
-        <Button type="button" variant="ghost" className="h-11" onClick={() => setShowArchived((value) => !value)}>
+        <Button type="button" variant="ghost" size="touch" onClick={() => setShowArchived((value) => !value)}>
           {showArchived ? "Hide archived" : `Show archived (${archivedCount})`}
         </Button>
       ) : null}
@@ -123,12 +123,12 @@ function NewPlanDialog({
           }}
         >
           <Label htmlFor="plan-name">Name</Label>
-          <Input id="plan-name" value={name} onChange={(event) => setName(event.target.value)} className="h-12" placeholder="Deload week" />
+          <Input id="plan-name" value={name} onChange={(event) => setName(event.target.value)} className="h-12 rounded-xl bg-obsidian px-3" placeholder="Deload week" />
           <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant={from === "late-night" ? "default" : "outline"} className="h-12" onClick={() => setFrom("late-night")}>
+            <Button type="button" variant={from === "late-night" ? "default" : "outline"} size="touch" onClick={() => setFrom("late-night")}>
               4-day split
             </Button>
-            <Button type="button" variant={from === "blank" ? "default" : "outline"} className="h-12" onClick={() => setFrom("blank")}>
+            <Button type="button" variant={from === "blank" ? "default" : "outline"} size="touch" onClick={() => setFrom("blank")}>
               Blank
             </Button>
           </div>
@@ -157,7 +157,7 @@ export function ProgramEditor({
     return (
       <div className="pt-4">
         <p>That plan is gone.</p>
-        <Button type="button" className="mt-3 h-12" onClick={onBack}>
+        <Button type="button" size="touch" className="mt-3" onClick={onBack}>
           Back
         </Button>
       </div>
@@ -174,18 +174,19 @@ export function ProgramEditor({
           id="program-name"
           value={program.name}
           onChange={(event) => store.updateProgramMeta(program.id, { name: event.target.value })}
-          className="h-12"
+          className="h-12 rounded-xl bg-obsidian px-3"
         />
         <Label htmlFor="program-desc">Notes</Label>
         <Textarea
           id="program-desc"
           value={program.description}
           onChange={(event) => store.updateProgramMeta(program.id, { description: event.target.value })}
+          className="rounded-xl bg-obsidian"
         />
       </div>
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Days</h2>
-        <Button type="button" variant="outline" className="h-11" onClick={() => store.addDay(program.id)}>
+        <Button type="button" variant="outline" className="h-10 rounded-xl px-4 text-sm" onClick={() => store.addDay(program.id)}>
           Add day
         </Button>
       </div>
@@ -202,7 +203,7 @@ export function ProgramEditor({
               <button
                 type="button"
                 onClick={() => onOpenDay(day.id)}
-                className="h-full w-full rounded-2xl border border-border bg-card px-3 py-3 text-left"
+                className="flex h-full w-full flex-col justify-center rounded-2xl border border-border bg-card px-4 py-3 text-left"
               >
                 <span className="block font-semibold">{day.name}</span>
                 <span className="mt-1 block text-sm text-muted-foreground">
@@ -226,7 +227,8 @@ export function ProgramEditor({
             <Button
               type="button"
               variant="destructive"
-              className="h-12 flex-1"
+              size="touch"
+              className="flex-1"
               onClick={() => {
                 store.deleteProgram(program.id);
                 onBack();
@@ -234,13 +236,13 @@ export function ProgramEditor({
             >
               Delete plan
             </Button>
-            <Button type="button" variant="outline" className="h-12 flex-1" onClick={() => setConfirmDelete(false)}>
+            <Button type="button" variant="outline" size="touch" className="flex-1" onClick={() => setConfirmDelete(false)}>
               Cancel
             </Button>
           </div>
         </div>
       ) : (
-        <Button type="button" variant="ghost" className="h-11" onClick={() => setConfirmDelete(true)}>
+        <Button type="button" variant="ghost" size="touch" onClick={() => setConfirmDelete(true)}>
           Delete plan
         </Button>
       )}
@@ -271,12 +273,13 @@ export function DayEditor({
       ),
     [store.exercises, query],
   );
+  const isExistingExercise = Boolean(editing && store.exerciseById(editing.id));
 
   if (!program || !day) {
     return (
       <div className="pt-4">
         <p>That day is gone.</p>
-        <Button type="button" className="mt-3 h-12" onClick={onBack}>
+        <Button type="button" size="touch" className="mt-3" onClick={onBack}>
           Back
         </Button>
       </div>
@@ -293,28 +296,34 @@ export function DayEditor({
         <Input
           id="day-name"
           value={day.name}
-          className="h-12"
+          className="h-12 rounded-xl bg-obsidian px-3"
           onChange={(event) => store.updateDay(program.id, day.id, { name: event.target.value })}
         />
         <Label htmlFor="day-focus">Focus</Label>
         <Input
           id="day-focus"
           value={day.focus}
-          className="h-12"
+          className="h-12 rounded-xl bg-obsidian px-3"
           onChange={(event) => store.updateDay(program.id, day.id, { focus: event.target.value })}
         />
         <button
           type="button"
-          aria-pressed={day.lowerBodyHeavy}
+          role="switch"
+          aria-checked={day.lowerBodyHeavy}
           onClick={() => store.updateDay(program.id, day.id, { lowerBodyHeavy: !day.lowerBodyHeavy })}
-          className={`h-12 rounded-xl border px-3 text-left text-sm ${day.lowerBodyHeavy ? "border-cyan bg-accent" : "border-border"}`}
+          className={`flex h-12 items-center justify-between rounded-xl border px-3 text-left text-sm transition-colors ${day.lowerBodyHeavy ? "border-cyan/60 bg-accent" : "border-border bg-card"}`}
         >
-          {day.lowerBodyHeavy ? "Flagged as heavy lower" : "Mark as heavy lower"}
+          <span>Heavy lower-body day</span>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${day.lowerBodyHeavy ? "bg-cyan text-primary-foreground" : "bg-secondary text-muted-foreground"}`}
+          >
+            {day.lowerBodyHeavy ? "On" : "Off"}
+          </span>
         </button>
       </div>
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Exercises</h2>
-        <Button type="button" variant="outline" className="h-11" onClick={() => setPicker(true)}>
+        <Button type="button" variant="outline" className="h-10 rounded-xl px-4 text-sm" onClick={() => setPicker(true)}>
           Add
         </Button>
       </div>
@@ -329,26 +338,26 @@ export function DayEditor({
             const exercise = exerciseId ? store.exerciseById(exerciseId) : undefined;
             if (!exerciseId) return null;
             return (
-              <div className="rounded-2xl border border-border bg-card p-3">
+              <div className="flex h-full flex-col justify-center rounded-2xl border border-border bg-card p-3">
                 <p className="font-semibold">{exercise?.name ?? "Missing exercise"}</p>
                 <p className="text-sm text-muted-foreground">
                   {exercise ? `${exercise.defaultSets}×${exercise.repRange} · ${exercise.equipment}` : "Removed from the library"}
                 </p>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="mt-2.5 flex flex-wrap gap-2">
                   {exercise ? (
                     <>
-                      <Button type="button" variant="outline" className="h-10" onClick={() => setDemo(exercise)}>
+                      <Button type="button" variant="outline" className="h-10 rounded-xl px-3.5 text-sm" onClick={() => setDemo(exercise)}>
                         Demo
                       </Button>
-                      <Button type="button" variant="outline" className="h-10" onClick={() => setEditing(exercise)}>
+                      <Button type="button" variant="outline" className="h-10 rounded-xl px-3.5 text-sm" onClick={() => setEditing(exercise)}>
                         Edit
                       </Button>
                     </>
                   ) : null}
                   <Button
                     type="button"
-                    variant="ghost"
-                    className="h-10"
+                    variant="outline"
+                    className="h-10 rounded-xl px-3.5 text-sm text-muted-foreground"
                     onClick={() => store.removeExerciseFromDay(program.id, day.id, exerciseId)}
                   >
                     Remove
@@ -362,7 +371,7 @@ export function DayEditor({
       <Button
         type="button"
         variant="ghost"
-        className="h-11"
+        size="touch"
         onClick={() => {
           store.removeDay(program.id, day.id);
           onBack();
@@ -380,7 +389,7 @@ export function DayEditor({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search"
-            className="h-12"
+            className="h-12 rounded-xl bg-obsidian px-3"
             aria-label="Search exercises"
           />
           <div className="flex max-h-64 flex-col gap-2 overflow-y-auto">
@@ -415,7 +424,7 @@ export function DayEditor({
       <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{editing?.seeded ? "Edit exercise" : "Exercise"}</DialogTitle>
+            <DialogTitle>{isExistingExercise ? "Edit exercise" : "New exercise"}</DialogTitle>
             <DialogDescription>Changes apply everywhere this exercise is used. Past logs keep their own names.</DialogDescription>
           </DialogHeader>
           {editing ? (
@@ -432,17 +441,19 @@ export function DayEditor({
                   setEditing(null);
                 }}
               />
-              <Button
-                type="button"
-                variant="destructive"
-                className="h-11"
-                onClick={() => {
-                  store.deleteExercise(editing.id);
-                  setEditing(null);
-                }}
-              >
-                Delete from library
-              </Button>
+              {isExistingExercise ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="touch"
+                  onClick={() => {
+                    store.deleteExercise(editing.id);
+                    setEditing(null);
+                  }}
+                >
+                  Delete from library
+                </Button>
+              ) : null}
             </>
           ) : null}
         </DialogContent>

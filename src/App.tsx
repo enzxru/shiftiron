@@ -63,9 +63,11 @@ function Shell() {
 
   const top = route.screen === "program" || route.screen === "day" ? "programs" : route.screen === "workout" ? "today" : route.screen;
 
+  const showActiveBanner = Boolean(store.activeSession && route.screen !== "workout");
+
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[480px]">
-      <main className="px-4 pb-28">
+      <main className={`px-4 ${showActiveBanner ? "pb-40" : "pb-28"}`}>
         {route.screen === "today" ? (
           <TodayScreen
             onStart={(date, dayId) => {
@@ -98,11 +100,11 @@ function Shell() {
         {route.screen === "history" ? <HistoryScreen /> : null}
         {route.screen === "settings" ? <SettingsScreen /> : null}
       </main>
-      {store.activeSession && route.screen !== "workout" ? (
+      {showActiveBanner && store.activeSession ? (
         <button
           type="button"
           onClick={() => setRoute({ screen: "workout" })}
-          className="fixed bottom-24 left-1/2 z-30 w-[min(100%-2rem,448px)] -translate-x-1/2 rounded-2xl bg-cyan px-4 py-3 text-left text-sm font-semibold text-primary-foreground"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(100%-2rem,448px)] -translate-x-1/2 rounded-xl bg-cyan px-4 py-3 text-left text-sm font-semibold text-primary-foreground shadow-lg"
         >
           Session in progress · {store.activeSession.dayName}
         </button>
