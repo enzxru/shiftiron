@@ -237,6 +237,7 @@ fun ProgramEditorScreen(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun DayEditor(
     day: ProgramDay,
@@ -268,7 +269,10 @@ private fun DayEditor(
                 })
             }
             TouchButton("Save day") { onSave(day.copy(name = name, focus = focus)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 if (index > 0) QuietButton("Up") { onMove(index - 1) }
                 if (!last) QuietButton("Down") { onMove(index + 1) }
                 QuietButton("Swap") { onSwap() }
@@ -276,7 +280,10 @@ private fun DayEditor(
             }
             day.exerciseIds.forEachIndexed { position, id ->
                 Text("${position + 1}. ${exerciseName(id)}", fontWeight = FontWeight.SemiBold)
-                Row {
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     QuietButton("Open") { onOpen(id) }
                     if (position > 0) QuietButton("Up") { onMoveExercise(position, position - 1) }
                     if (position < day.exerciseIds.lastIndex) QuietButton("Down") { onMoveExercise(position, position + 1) }

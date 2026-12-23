@@ -298,12 +298,16 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
         val session = state.value.sessions.find { it.id == sessionId } ?: return
         val set = session.exercises.find { it.exerciseId == exerciseId }?.sets?.find { it.id == setId } ?: return
         if (set.completed) return
-        if (!setReadyToLog(set.weight, set.reps)) {
-            note("Enter weight and reps before logging this set.")
+        val load = state.value.exercise(exerciseId)?.load ?: "weight"
+        if (!setReadyToLog(set.weight, set.reps, load)) {
+            note(
+                if (load == "bodyweight") "Enter reps before logging this set."
+                else "Enter weight and reps before logging this set.",
+            )
             return
         }
         mutate { current ->
-            current.patchSession(sessionId) { logSet(it, exerciseId, setId) }
+            current.patchSession(sessionId) { logSet(it, exerciseId, setId, load) }
         }
         setRestUntil(System.currentTimeMillis() + restSeconds.coerceAtLeast(15) * 1000L)
     }

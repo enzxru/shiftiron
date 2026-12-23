@@ -106,6 +106,8 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
     }
     val doneSets = session.exercises.sumOf { block -> block.sets.count { it.completed } }
     val totalSets = session.exercises.sumOf { it.sets.size }
+    val sessionProgress = if (totalSets > 0) (doneSets / totalSets.toFloat()).coerceIn(0f, 1f) else 0f
+    val allSetsDone = totalSets > 0 && doneSets == totalSets
     var openId by remember(session.id) {
         mutableStateOf(
             session.exercises.firstOrNull { block -> block.sets.any { !it.completed } }?.exerciseId
@@ -113,21 +115,64 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
         )
     }
     var confirmDiscard by remember { mutableStateOf(false) }
+    var confirmEmptyFinish by remember { mutableStateOf(false) }
     var pickingDate by remember { mutableStateOf(false) }
+    var elapsedMin by remember(session.id) { mutableIntStateOf(0) }
+    LaunchedEffect(session.id, session.startedAt, editingPast) {
+        if (editingPast) return@LaunchedEffect
+        val startMs = runCatching { java.time.Instant.parse(session.startedAt).toEpochMilli() }.getOrNull() ?: return@LaunchedEffect
+        while (true) {
+            elapsedMin = ((System.currentTimeMillis() - startMs) / 60_000L).toInt().coerceAtLeast(0)
+            delay(15_000)
+        }
+    }
     val shift = session.shiftLoad
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        MotionText(
-            "${session.programName.uppercase()} · $doneSets/$totalSets SETS",
-            color = ShiftColors.Cyan,
-            fontSize = 11.sp,
-            letterSpacing = 1.2.sp,
-        )
-        Text(session.dayName, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-        if (editingPast) {
-            Text("Editing a finished workout. Change any set, including weight and reps.", color = ShiftColors.Muted)
+        SectionCard {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                MotionText(
+                    session.programName.uppercase(),
+                    color = ShiftColors.Cyan,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.2.sp,
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        session.dayName,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (!editingPast) {
+                            Text("${elapsedMin}m", color = ShiftColors.Steel, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        }
+                        MotionText(
+                            "$doneSets/$totalSets sets",
+                            color = if (allSetsDone) ShiftColors.Ok else ShiftColors.Cyan,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                LinearProgressIndicator(
+                    progress = { sessionProgress },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = if (allSetsDone) ShiftColors.Ok else ShiftColors.Cyan,
+                    trackColor = ShiftColors.Secondary,
+                )
+                if (editingPast) {
+                    Text("Editing a finished workout. Change any set, including weight and reps.", color = ShiftColors.Muted, fontSize = 13.sp)
+                } else {
+                    Text("Leave 1–2 RIR · 45–55 min window · 85 g fat hard stop", color = ShiftColors.Muted, fontSize = 13.sp)
+                }
+            }
         }
         TouchButton(if (editingPast) "Back to history" else "Minimize workout", outline = true, onClick = onDone)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -170,8 +215,12 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
                     )
                     Text("A buzz and a tone play when this hits zero.", color = ShiftColors.Muted)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TouchButton("+15s", Modifier.weight(1f), outline = true) {
-                            vm.setRestUntil(System.currentTimeMillis() + (remaining + 15) * 1000L)
+                        TouchButton("−15s", Modifier.weight(1f), outline = true) {
+                            val next = remaining - 15
+                            vm.setRestUntil(if (next <= 0) null else System.currentTimeMillis() + next * 1000L)
+                        }
+                        TouchButton("+30s", Modifier.weight(1f), outline = true) {
+                            vm.setRestUntil(System.currentTimeMillis() + (remaining + 30) * 1000L)
                         }
                         TouchButton("Skip", Modifier.weight(1f), outline = true) { vm.setRestUntil(null) }
                     }
@@ -179,11 +228,14 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
             }
         }
         SamsungHealthLine(session.id)
-        session.exercises.forEach { block ->
+        session.exercises.forEachIndexed { blockIndex, block ->
             key(block.exerciseId) {
             val template = state.exercise(block.exerciseId)
+            val load = template?.load ?: "weight"
             val open = openId == block.exerciseId
             val exerciseName = template?.name ?: block.name
+            val doneCount = block.sets.count { it.completed }
+            val blockDone = block.sets.isNotEmpty() && doneCount == block.sets.size
             val warmup = if (open) warmupNote(shift, exerciseName, template?.equipment.orEmpty()) else null
             val previous = if (open) previousTopSet(state.sessions, block.exerciseId, session.id) else null
             val previousText = if (!open) {
@@ -191,7 +243,7 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
             } else if (previous == null) {
                 "No previous session."
             } else {
-                "Last ${formatSetLoad(previous.weight, previous.reps, template?.load ?: "weight")}"
+                "Last ${formatSetLoad(previous.weight, previous.reps, load)}"
             }
             val current = block.sets.firstOrNull { !it.completed } ?: block.sets.lastOrNull()
             SectionCard {
@@ -203,12 +255,18 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(exerciseName, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (blockDone) "✓ $exerciseName" else exerciseName,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (blockDone) ShiftColors.Ok else ShiftColors.Ink,
+                            )
                             if (previousText != null) Text(previousText, color = ShiftColors.Steel)
                         }
                         MotionText(
-                            "${block.sets.count { it.completed }}/${block.sets.size}",
-                            color = ShiftColors.Cyan,
+                            "$doneCount/${block.sets.size}",
+                            color = if (blockDone) ShiftColors.Ok else ShiftColors.Cyan,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                     QuietButton(if (open) "Minimize" else "Expand") {
@@ -260,6 +318,7 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
                                     SetRow(
                                         index = index,
                                         set = set,
+                                        load = load,
                                         onWeight = { vm.updateSet(session.id, block.exerciseId, set.id, weight = it, weightSet = true) },
                                         onReps = { vm.updateSet(session.id, block.exerciseId, set.id, reps = it, repsSet = true) },
                                         onRir = { vm.updateSet(session.id, block.exerciseId, set.id, rir = it, rirSet = true) },
@@ -275,11 +334,27 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
                             SetRow(
                                 index = block.sets.indexOf(current),
                                 set = current,
+                                load = load,
                                 onWeight = { vm.updateSet(session.id, block.exerciseId, current.id, weight = it, weightSet = true) },
                                 onReps = { vm.updateSet(session.id, block.exerciseId, current.id, reps = it, repsSet = true) },
                                 onRir = { vm.updateSet(session.id, block.exerciseId, current.id, rir = it, rirSet = true) },
                                 onNote = { vm.updateSet(session.id, block.exerciseId, current.id, note = it) },
-                                onLog = { vm.logSet(session.id, block.exerciseId, current.id, rest) },
+                                onLog = {
+                                    val remainingInBlock = block.sets.count { !it.completed }
+                                    val finishingBlock = !current.completed && remainingInBlock == 1
+                                    vm.logSet(session.id, block.exerciseId, current.id, rest)
+                                    if (finishingBlock && setReadyToLog(current.weight, current.reps, load)) {
+                                        val nextIncomplete = session.exercises
+                                            .drop(blockIndex + 1)
+                                            .firstOrNull { ex -> ex.sets.any { !it.completed } }
+                                            ?: session.exercises.firstOrNull { ex ->
+                                                ex.exerciseId != block.exerciseId && ex.sets.any { !it.completed }
+                                            }
+                                        if (nextIncomplete != null) {
+                                            openId = nextIncomplete.exerciseId
+                                        }
+                                    }
+                                },
                                 onRemove = { vm.removeSet(session.id, block.exerciseId, current.id) },
                             )
                         }
@@ -301,10 +376,29 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
         if (editingPast) {
             TouchButton("Done editing", onClick = onDone)
         } else {
-            TouchButton("Finish session") {
-                vm.completeSession(session.id)
-                vm.setRestUntil(null)
-                onDone()
+            if (confirmEmptyFinish) {
+                Text("No sets are marked done yet. Finish and save an empty session anyway?", color = ShiftColors.Warn)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TouchButton("Finish anyway", Modifier.weight(1f)) {
+                        vm.completeSession(session.id)
+                        vm.setRestUntil(null)
+                        onDone()
+                    }
+                    TouchButton("Keep logging", Modifier.weight(1f), outline = true) {
+                        confirmEmptyFinish = false
+                    }
+                }
+            } else {
+                TouchButton(if (allSetsDone) "Finish session ✓" else "Finish session") {
+                    if (doneSets == 0) {
+                        confirmEmptyFinish = true
+                    } else {
+                        vm.completeSession(session.id)
+                        vm.setRestUntil(null)
+                        vm.note("Saved ${session.dayName} · $doneSets ${if (doneSets == 1) "set" else "sets"}")
+                        onDone()
+                    }
+                }
             }
             AnimatedVisibility(
                 visible = confirmDiscard,
@@ -314,12 +408,16 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
                 Text("Discard this session? Logged sets from tonight are removed. Older history stays.")
             }
             if (confirmDiscard) {
-                TouchButton("Discard", outline = true) {
-                    vm.discardSession(session.id)
-                    vm.setRestUntil(null)
-                    onDone()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TouchButton("Discard", Modifier.weight(1f), outline = true) {
+                        vm.discardSession(session.id)
+                        vm.setRestUntil(null)
+                        onDone()
+                    }
+                    TouchButton("Keep logging", Modifier.weight(1f), outline = true) {
+                        confirmDiscard = false
+                    }
                 }
-                QuietButton("Keep logging") { confirmDiscard = false }
             } else {
                 QuietButton("Discard session") { confirmDiscard = true }
             }
@@ -383,6 +481,7 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
             val block = session.exercises.find { it.exerciseId == currentPopup.exerciseId }
             if (block != null) {
                 val template = state.exercise(block.exerciseId)
+                val load = template?.load ?: "weight"
                 val rest = restSecondsFor(
                     template?.name ?: block.name,
                     template?.equipment ?: "",
@@ -397,6 +496,7 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
                         SetRow(
                             index = index,
                             set = set,
+                            load = load,
                             onWeight = { vm.updateSet(session.id, block.exerciseId, set.id, weight = it, weightSet = true) },
                             onReps = { vm.updateSet(session.id, block.exerciseId, set.id, reps = it, repsSet = true) },
                             onRir = { vm.updateSet(session.id, block.exerciseId, set.id, rir = it, rirSet = true) },
@@ -433,6 +533,7 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
 private fun SetRow(
     index: Int,
     set: SetLog,
+    load: String,
     onWeight: (Double?) -> Unit,
     onReps: (Double?) -> Unit,
     onRir: (Int?) -> Unit,
@@ -440,21 +541,37 @@ private fun SetRow(
     onLog: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val bodyweight = load == "bodyweight"
     val statusColor by animateColorAsState(
-        targetValue = if (set.completed) ShiftColors.Cyan else ShiftColors.Ink,
+        targetValue = if (set.completed) ShiftColors.Ok else ShiftColors.Ink,
         animationSpec = tween(Motion.Status),
         label = "set",
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "Set ${index + 1}${if (set.completed) " · logged" else ""}",
+            "Set ${index + 1}${if (set.completed) " · logged ✓" else ""}",
             fontWeight = FontWeight.SemiBold,
             color = statusColor,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField("Weight", set.weight, set.id, onWeight, Modifier.weight(1f))
-            NumberField("Reps", set.reps, set.id, onReps, Modifier.weight(1f))
+            NumberField(
+                label = if (bodyweight) "Added lb (opt)" else "Weight (lb)",
+                value = set.weight,
+                identity = set.id,
+                steps = listOf(-5.0, 5.0),
+                onValue = onWeight,
+                modifier = Modifier.weight(1f),
+            )
+            NumberField(
+                label = "Reps",
+                value = set.reps,
+                identity = set.id,
+                steps = listOf(-1.0, 1.0),
+                onValue = onReps,
+                modifier = Modifier.weight(1f),
+            )
         }
+        Text("Reps in reserve · target 1–2", color = ShiftColors.Muted, fontSize = 12.sp)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -462,36 +579,50 @@ private fun SetRow(
             listOf(0, 1, 2, 3, 4).forEach { value ->
                 val selected = set.rir == value
                 PressChip(
-                    label = "$value",
+                    label = if (value == 4) "4+" else "$value",
                     selected = selected,
                     onClick = { onRir(if (selected) null else value) },
                     modifier = Modifier.heightIn(min = 48.dp),
                 )
             }
         }
+        if (set.rir == 0) {
+            Text("0 RIR is a grind. On late nights, leave 1–2.", color = ShiftColors.Warn, fontSize = 12.sp)
+        }
         NoteField(set.note, set.id, placeholder = "Set note") { onNote(it) }
-        val ready = setReadyToLog(set.weight, set.reps)
+        val ready = setReadyToLog(set.weight, set.reps, load)
         TouchButton(
-            if (set.completed) "Logged" else "Log set",
+            if (set.completed) "Logged ✓" else "Log set",
             enabled = !set.completed && ready,
             onClick = onLog,
         )
         if (!set.completed && !ready) {
-            Text("Enter weight and reps before logging this set.", color = ShiftColors.Muted)
+            Text(
+                if (bodyweight) "Enter reps before logging this set."
+                else "Enter weight and reps before logging this set.",
+                color = ShiftColors.Muted,
+                fontSize = 13.sp,
+            )
         }
         if (!set.completed) QuietButton("Remove set", onClick = onRemove)
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NumberField(label: String, value: Double?, identity: String, onValue: (Double?) -> Unit, modifier: Modifier) {
+private fun NumberField(
+    label: String,
+    value: Double?,
+    identity: String,
+    steps: List<Double>,
+    onValue: (Double?) -> Unit,
+    modifier: Modifier,
+) {
     var text by remember(identity, label) { mutableStateOf(value?.let(::trimNumber) ?: "") }
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(value) {
         if (!focused) text = value?.let(::trimNumber) ?: ""
     }
-    Column(modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         ShiftField(
             value = text,
             onValueChange = { raw ->
@@ -499,23 +630,26 @@ private fun NumberField(label: String, value: Double?, identity: String, onValue
                 text = cleaned
                 onValue(cleaned.toDoubleOrNull())
             },
-            label = { Text(label) },
+            label = { Text(label, maxLines = 1) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             textStyle = androidx.compose.material3.MaterialTheme.typography.titleLarge,
             modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
             onFocusChange = { focused = it },
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            listOf(-5.0, -2.5, 2.5, 5.0).forEach { delta ->
-                QuietButton(if (delta > 0) "+${trimNumber(delta)}" else trimNumber(delta)) {
-                    val next = (((text.toDoubleOrNull() ?: 0.0) + delta).coerceAtLeast(0.0) * 100).roundToInt() / 100.0
-                    text = trimNumber(next)
-                    onValue(next)
-                }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            steps.forEach { delta ->
+                val caption = if (delta > 0) "+${trimNumber(delta)}" else trimNumber(delta)
+                PressChip(
+                    label = caption,
+                    selected = false,
+                    onClick = {
+                        val next = (((text.toDoubleOrNull() ?: 0.0) + delta).coerceAtLeast(0.0) * 100).roundToInt() / 100.0
+                        text = trimNumber(next)
+                        onValue(next)
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                )
             }
         }
     }

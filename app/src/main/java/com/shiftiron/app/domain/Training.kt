@@ -371,7 +371,7 @@ private fun shiftProfile(mode: String): IntensityGuidance = when (mode) {
     ShiftMode.CONTROL_CENTER -> IntensityGuidance(
         intensity = Intensity.Push,
         title = "Fresh Legs, Stiff Hips",
-        body = "Control center, Friday or Saturday, about 2,000–4,000 steps. Working sets at 1–2 RIR. Warm up hip flexors and hamstrings before squats, leg press, belt squat, or GHD.",
+        body = "Control center, Friday or Saturday, about 2,000–4,000 steps. Working sets at 1–2 RIR. Warm up hip flexors and hamstrings before squats, leg press, belt squat, or RDLs.",
         trimAccessory = false,
     )
     ShiftMode.VEHICLE_PATROL -> IntensityGuidance(
@@ -410,4 +410,19 @@ fun mapBlock(
     recipe: (SessionExercise) -> SessionExercise,
 ): List<SessionExercise> {
     return exercises.map { if (it.exerciseId == exerciseId) recipe(it) else it }
+}
+
+fun sessionDurationMinutes(startedAt: String, finishedAt: String?): Int? {
+    if (finishedAt.isNullOrBlank()) return null
+    val start = runCatching { Instant.parse(startedAt).toEpochMilli() }.getOrNull() ?: return null
+    val end = runCatching { Instant.parse(finishedAt).toEpochMilli() }.getOrNull() ?: return null
+    if (end < start) return null
+    val minutes = ((end - start) / 60_000.0).roundToInt()
+    return minutes.takeIf { it in 1..360 }
+}
+
+fun sessionsLast7Days(sessions: List<Session>, today: LocalDate = LocalDate.now()): Int {
+    val cutoff = today.minusDays(6).toString()
+    val todayText = today.toString()
+    return sessions.count { it.completed && it.date >= cutoff && it.date <= todayText }
 }

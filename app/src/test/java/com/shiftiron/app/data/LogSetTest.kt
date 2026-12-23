@@ -28,6 +28,54 @@ class LogSetTest {
         assertEquals(8.0, next.exercises.first().sets.first().reps)
     }
 
+    @Test
+    fun bodyweightExerciseLogsWithRepsOnly() {
+        val session = session(weight = null, reps = 10.0)
+        assertTrue(setReadyToLog(null, 10.0, "bodyweight"))
+        assertFalse(setReadyToLog(null, 0.0, "bodyweight"))
+        val next = logSet(session, "bench", "set-1", load = "bodyweight")
+        assertTrue(next.exercises.first().sets.first().completed)
+        assertEquals(null, next.exercises.first().sets.first().weight)
+        assertEquals(10.0, next.exercises.first().sets.first().reps)
+    }
+
+    @Test
+    fun migrateLowerBReplacesLegacyMachinesAndPreservesSessions() {
+        val legacyProgram = lateNightProgram().copy(
+            days = lateNightProgram().days.map { day ->
+                if (day.id == "day-lower-b") {
+                    day.copy(
+                        exerciseIds = listOf(
+                            "ex-rdl",
+                            "ex-reverse-hyper",
+                            "ex-bulgarian",
+                            "ex-ghd",
+                            "ex-hip-abduction",
+                        ),
+                    )
+                } else {
+                    day
+                }
+            },
+        )
+        val snapshot = com.shiftiron.app.model.Snapshot(
+            exercises = seedExercises().filterNot { it.id in setOf("ex-glute-bridge", "ex-hamstring-walkout") },
+            programs = listOf(legacyProgram),
+            sessions = listOf(session(135.0, 8.0)),
+            settings = com.shiftiron.app.model.Settings(activeProgramId = legacyProgram.id),
+        )
+        val (migrated, changed) = migrateLowerB(snapshot)
+        assertTrue(changed)
+        val lowerB = migrated.programs.first().days.first { it.id == "day-lower-b" }
+        assertEquals(
+            listOf("ex-rdl", "ex-bulgarian", "ex-glute-bridge", "ex-hamstring-walkout", "ex-hip-abduction"),
+            lowerB.exerciseIds,
+        )
+        assertTrue(migrated.exercises.any { it.id == "ex-glute-bridge" })
+        assertTrue(migrated.exercises.any { it.id == "ex-hamstring-walkout" })
+        assertEquals(1, migrated.sessions.size)
+    }
+
     private fun session(weight: Double?, reps: Double?) = Session(
         id = "session",
         programId = "program",

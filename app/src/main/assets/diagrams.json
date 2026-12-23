@@ -1304,6 +1304,74 @@
     }
   },
   {
+    "id": "glute-bridge",
+    "name": "Dumbbell glute bridge",
+    "start": {
+      "torso": -90,
+      "thighL": 138,
+      "kneeL": 98,
+      "thighR": 134,
+      "kneeR": 94,
+      "armL": 94,
+      "elbowL": -8,
+      "armR": 90,
+      "elbowR": -6,
+      "plant": "feet",
+      "muscles": ["glutes", "hamstrings"],
+      "gear": { "type": "dumbbell" },
+      "arc": "hip"
+    },
+    "end": {
+      "torso": -112,
+      "thighL": 112,
+      "kneeL": 88,
+      "thighR": 108,
+      "kneeR": 84,
+      "armL": 112,
+      "elbowL": 0,
+      "armR": 108,
+      "elbowR": 2,
+      "plant": "feet",
+      "muscles": ["glutes", "hamstrings"],
+      "gear": { "type": "dumbbell" },
+      "arc": "hip"
+    }
+  },
+  {
+    "id": "hamstring-walkout",
+    "name": "Hamstring bridge walkout",
+    "start": {
+      "torso": -108,
+      "thighL": 116,
+      "kneeL": 92,
+      "thighR": 112,
+      "kneeR": 88,
+      "armL": 90,
+      "elbowL": 0,
+      "armR": 86,
+      "elbowR": 2,
+      "plant": "feet",
+      "muscles": ["hamstrings", "glutes"],
+      "gear": { "type": "none" },
+      "arc": "knee"
+    },
+    "end": {
+      "torso": -102,
+      "thighL": 92,
+      "kneeL": 24,
+      "thighR": 88,
+      "kneeR": 20,
+      "armL": 90,
+      "elbowL": 0,
+      "armR": 86,
+      "elbowR": 2,
+      "plant": "feet",
+      "muscles": ["hamstrings", "glutes"],
+      "gear": { "type": "none" },
+      "arc": "knee"
+    }
+  },
+  {
     "id": "generic",
     "name": "General strength",
     "start": {

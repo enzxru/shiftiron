@@ -14,6 +14,7 @@ object ShiftColors {
     val Ink = Color(0xFFE7EEF5)
     val Muted = Color(0xFF93A1B2)
     val Warn = Color(0xFFE2B657)
+    val Ok = Color(0xFF3DDC97)
     val Danger = Color(0xFFFF6B7A)
     val Line = Color(0xFF2C3744)
     val Panel = Color(0xFF1B222C)

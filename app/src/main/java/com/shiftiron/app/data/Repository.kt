@@ -80,14 +80,35 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
     }
 
     suspend fun ensureSeeded() {
+        val prefs = context.getSharedPreferences(MIGRATIONS_PREFS, Context.MODE_PRIVATE)
+        var fresh = false
         db.withTransaction {
-            if (db.settings().get() == null) write(freshSnapshot())
+            if (db.settings().get() == null) {
+                write(freshSnapshot())
+                fresh = true
+            }
+        }
+        if (fresh) {
+            prefs.edit().putBoolean(LOWER_B_MIGRATION_KEY, true).apply()
+            return
         }
         val missing = seedExercises().filter { seed -> read().exercises.none { it.id == seed.id } }
-        if (missing.isEmpty()) return
-        edit { current ->
-            val stillMissing = seedExercises().filter { seed -> current.exercises.none { it.id == seed.id } }
-            if (stillMissing.isEmpty()) current else current.copy(exercises = current.exercises + stillMissing)
+        if (missing.isNotEmpty()) {
+            edit { current ->
+                val stillMissing = seedExercises().filter { seed -> current.exercises.none { it.id == seed.id } }
+                if (stillMissing.isEmpty()) current else current.copy(exercises = current.exercises + stillMissing)
+            }
+        }
+        if (!prefs.getBoolean(LOWER_B_MIGRATION_KEY, false)) {
+            applyLowerBMigration()
+            prefs.edit().putBoolean(LOWER_B_MIGRATION_KEY, true).apply()
+        }
+    }
+
+    private suspend fun applyLowerBMigration() {
+        val (migrated, changed) = migrateLowerB(read())
+        if (changed) {
+            edit { current -> migrateLowerB(current).first }
         }
     }
 
@@ -109,7 +130,15 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
         }
         val json = LogArchive.read(context)?.trim().orEmpty()
         if (json.isEmpty()) return false
-        return importJson(json) == null
+        val restored = importJson(json) == null
+        if (restored) {
+            applyLowerBMigration()
+            context.getSharedPreferences(MIGRATIONS_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(LOWER_B_MIGRATION_KEY, true)
+                .apply()
+        }
+        return restored
     }
 
     suspend fun read(): Snapshot {
@@ -344,15 +373,16 @@ fun nextActiveId(programs: List<Program>, removedId: String): String? {
     return programs.firstOrNull { it.id != removedId && !it.archived }?.id
 }
 
-fun setReadyToLog(weight: Double?, reps: Double?): Boolean {
-    return weight != null && reps != null && reps > 0.0
+fun setReadyToLog(weight: Double?, reps: Double?, load: String = "weight"): Boolean {
+    if (reps == null || reps <= 0.0) return false
+    return load == "bodyweight" || weight != null
 }
 
-fun logSet(session: Session, exerciseId: String, setId: String): Session {
+fun logSet(session: Session, exerciseId: String, setId: String, load: String = "weight"): Session {
     return session.copy(
         exercises = mapBlock(session.exercises, exerciseId) { exercise ->
             val source = exercise.sets.find { it.id == setId } ?: return@mapBlock exercise
-            if (source.completed || !setReadyToLog(source.weight, source.reps)) return@mapBlock exercise
+            if (source.completed || !setReadyToLog(source.weight, source.reps, load)) return@mapBlock exercise
             var carried = false
             exercise.copy(
                 sets = exercise.sets.map { set ->
@@ -368,4 +398,89 @@ fun logSet(session: Session, exerciseId: String, setId: String): Session {
             )
         },
     )
+}
+
+private const val MIGRATIONS_PREFS = "shiftiron_migrations"
+private const val LOWER_B_MIGRATION_KEY = "migration_lower_b_no_machine_v1"
+
+private val LEGACY_LOWER_B_ORDER = listOf(
+    "ex-rdl",
+    "ex-reverse-hyper",
+    "ex-bulgarian",
+    "ex-ghd",
+    "ex-hip-abduction",
+)
+
+private val UPDATED_LOWER_B_ORDER = listOf(
+    "ex-rdl",
+    "ex-bulgarian",
+    "ex-glute-bridge",
+    "ex-hamstring-walkout",
+    "ex-hip-abduction",
+)
+
+private val LOWER_B_REPLACEMENTS = mapOf(
+    "ex-reverse-hyper" to "ex-glute-bridge",
+    "ex-ghd" to "ex-hamstring-walkout",
+)
+
+fun migrateLowerB(snapshot: Snapshot): Pair<Snapshot, Boolean> {
+    val replacementIds = LOWER_B_REPLACEMENTS.values.toSet()
+    val existingIds = snapshot.exercises.map { it.id }.toSet()
+    val additions = seedExercises().filter { it.id in replacementIds && it.id !in existingIds }
+
+    var changed = additions.isNotEmpty()
+    val programs = snapshot.programs.map { program ->
+        var programChanged = false
+        val days = program.days.map { day ->
+            when {
+                day.exerciseIds == LEGACY_LOWER_B_ORDER -> {
+                    programChanged = true
+                    day.copy(exerciseIds = UPDATED_LOWER_B_ORDER)
+                }
+                day.exerciseIds.any { it in LOWER_B_REPLACEMENTS } -> {
+                    val seen = linkedSetOf<String>()
+                    day.exerciseIds.forEach { id -> seen.add(LOWER_B_REPLACEMENTS[id] ?: id) }
+                    programChanged = true
+                    day.copy(exerciseIds = seen.toList())
+                }
+                else -> day
+            }
+        }
+        if (!programChanged) program else {
+            changed = true
+            program.copy(days = days)
+        }
+    }
+
+    val activeSession = snapshot.sessions.find {
+        it.id == snapshot.settings.activeSessionId && !it.completed
+    }
+    val keptLegacyIds = buildSet {
+        programs.forEach { program ->
+            program.days.forEach { day ->
+                day.exerciseIds.forEach { id ->
+                    if (id in LOWER_B_REPLACEMENTS) add(id)
+                }
+            }
+        }
+        activeSession?.exercises?.forEach { block ->
+            if (block.exerciseId in LOWER_B_REPLACEMENTS) add(block.exerciseId)
+        }
+    }
+
+    val exercises = (snapshot.exercises + additions).filter { exercise ->
+        if (exercise.id !in LOWER_B_REPLACEMENTS) true
+        else if (exercise.id in keptLegacyIds) true
+        else {
+            changed = true
+            false
+        }
+    }
+
+    return if (!changed) {
+        snapshot to false
+    } else {
+        snapshot.copy(exercises = exercises, programs = programs) to true
+    }
 }

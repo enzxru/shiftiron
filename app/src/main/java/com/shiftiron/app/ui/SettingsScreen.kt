@@ -64,19 +64,45 @@ fun SettingsScreen(state: AppState, vm: ShiftIronViewModel) {
         Text("Settings", fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
         SectionCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Rest timer", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Default rest used when an exercise doesn't set its own, plus a chime and vibration check.",
+                    color = ShiftColors.Muted,
+                )
+                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(60, 90, 120, 150).forEach { seconds ->
+                        TouchButton(
+                            "${seconds}s",
+                            Modifier.weight(1f),
+                            outline = state.settings.restSeconds != seconds,
+                        ) { vm.updateSettings({ it.copy(restSeconds = seconds) }, reschedule = false) }
+                    }
+                }
+                TouchButton("Test rest chime", outline = true) {
+                    scope.launch { RestAlert.play(context) }
+                    vm.note("Played the rest-done chime and vibration.")
+                }
+            }
+        }
+        SectionCard {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Workout reminder", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     "Names tonight's day in the active routine. AlarmManager fires at the time you pick. WorkManager checks again through the evening if the alarm is delayed.",
                     color = ShiftColors.Muted,
                 )
-                TouchButton(
-                    "10:15 PM",
-                    outline = state.settings.reminderTime != "22:15",
-                ) { vm.updateSettings({ it.copy(reminderTime = "22:15") }, reschedule = true) }
-                TouchButton(
-                    "10:45 PM",
-                    outline = state.settings.reminderTime != "22:45",
-                ) { vm.updateSettings({ it.copy(reminderTime = "22:45") }, reschedule = true) }
+                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TouchButton(
+                        "10:15 PM",
+                        Modifier.weight(1f),
+                        outline = state.settings.reminderTime != "22:15",
+                    ) { vm.updateSettings({ it.copy(reminderTime = "22:15") }, reschedule = true) }
+                    TouchButton(
+                        "10:45 PM",
+                        Modifier.weight(1f),
+                        outline = state.settings.reminderTime != "22:45",
+                    ) { vm.updateSettings({ it.copy(reminderTime = "22:45") }, reschedule = true) }
+                }
                 ShiftField(
                     custom,
                     { custom = it },

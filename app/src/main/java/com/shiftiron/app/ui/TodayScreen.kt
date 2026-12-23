@@ -4,14 +4,16 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,17 +21,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shiftiron.app.data.ImageStore
 import com.shiftiron.app.domain.ShiftMode
 import com.shiftiron.app.domain.formatClock
+import com.shiftiron.app.domain.formatShortDate
 import com.shiftiron.app.domain.intensityGuidance
 import com.shiftiron.app.domain.normalizeShift
+import com.shiftiron.app.domain.sessionsLast7Days
 import com.shiftiron.app.domain.shiftChoiceLabel
 import com.shiftiron.app.domain.todayIso
+import com.shiftiron.app.model.Exercise
 import com.shiftiron.app.model.GYM_EQUIPMENT
+import com.shiftiron.app.model.Session
 import com.shiftiron.app.ui.theme.ShiftColors
 import kotlinx.coroutines.delay
 
@@ -43,6 +53,7 @@ private enum class TodayPopup {
 
 @Composable
 fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, onPlans: () -> Unit) {
+    val context = LocalContext.current
     var clock by remember { mutableStateOf(formatClock()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -57,7 +68,15 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
     val patrolWarn = shift == ShiftMode.VEHICLE_PATROL &&
         day?.lowerBodyHeavy == true &&
         state.settings.patrolDismissedOn != todayIso()
+    val completedSessions = remember(state.sessions) {
+        state.sessions
+            .filter { it.completed }
+            .sortedWith(compareByDescending<Session> { it.date }.thenByDescending { it.startedAt })
+    }
+    val lastSession = completedSessions.firstOrNull()
+    val weekCount = remember(state.sessions) { sessionsLast7Days(state.sessions) }
     var popup by remember { mutableStateOf<TodayPopup?>(null) }
+    var demoExercise by remember { mutableStateOf<Exercise?>(null) }
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -80,8 +99,28 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
                 popup = TodayPopup.Fuel
             }
         }
-        TouchButton(guidance.title, outline = true) { popup = TodayPopup.Intensity }
-        TouchButton("Schedule", outline = true) { popup = TodayPopup.Schedule }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TouchButton(guidance.title, Modifier.weight(1f), outline = true) { popup = TodayPopup.Intensity }
+            TouchButton("Schedule", Modifier.weight(0.65f), outline = true) { popup = TodayPopup.Schedule }
+        }
+        if (lastSession != null) {
+            SectionCard {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "LAST 7 DAYS · $weekCount ${if (weekCount == 1) "SESSION" else "SESSIONS"}",
+                        color = ShiftColors.Cyan,
+                        fontSize = 11.sp,
+                        letterSpacing = 1.1.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "Last: ${lastSession.dayName} · ${formatShortDate(lastSession.date)}",
+                        color = ShiftColors.Steel,
+                        fontSize = 14.sp,
+                    )
+                }
+            }
+        }
         SectionCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("UP NEXT", color = ShiftColors.Steel, fontSize = 11.sp, letterSpacing = 1.2.sp)
@@ -144,7 +183,7 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
                     )
                 }
                 if (day != null && day.exerciseIds.isNotEmpty()) {
-                    TouchButton("Exercises", outline = true) { popup = TodayPopup.Exercises }
+                    TouchButton("Exercises & demos", outline = true) { popup = TodayPopup.Exercises }
                 }
                 if (!patrolWarn && day?.lowerBodyHeavy == true) {
                     TouchButton("Swap with the next lighter day", outline = true) { vm.deferHeavyDay() }
@@ -174,15 +213,29 @@ fun TodayScreen(state: AppState, vm: ShiftIronViewModel, onStart: () -> Unit, on
         TodayPopup.Exercises -> {
             if (day != null) {
                 ExerciseListSheet(
-                    names = day.exerciseIds.map { id ->
-                        val exercise = state.exercise(id)
-                        (exercise?.name ?: "Missing exercise") to (exercise?.let { "${it.defaultSets}×${it.repRange}" } ?: "")
+                    exercises = day.exerciseIds.map { id -> id to state.exercise(id) },
+                    onSelect = { exercise ->
+                        popup = null
+                        demoExercise = exercise
                     },
                     onDismiss = { popup = null },
                 )
             }
         }
         null -> Unit
+    }
+    val selectedDemo = demoExercise
+    if (selectedDemo != null) {
+        val photo = remember(selectedDemo.customImage) { ImageStore.bitmap(context, selectedDemo.customImage) }
+        HowToSheet(
+            name = selectedDemo.name,
+            equipment = selectedDemo.equipment,
+            diagramId = selectedDemo.diagramId,
+            muscles = selectedDemo.muscles,
+            cues = selectedDemo.cues,
+            photo = photo,
+            onDismiss = { demoExercise = null },
+        )
     }
 }
 
@@ -204,13 +257,42 @@ private fun ScheduleSheet(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun ExerciseListSheet(names: List<Pair<String, String>>, onDismiss: () -> Unit) {
+private fun ExerciseListSheet(
+    exercises: List<Pair<String, Exercise?>>,
+    onSelect: (Exercise) -> Unit,
+    onDismiss: () -> Unit,
+) {
     DetailSheet(onDismiss = onDismiss) {
         Text("Tonight's exercises", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        names.forEachIndexed { index, (name, prescription) ->
-            Row(verticalAlignment = Alignment.Top) {
-                Text("${index + 1}. $name", modifier = Modifier.weight(1f).padding(end = 8.dp))
-                Text(prescription, color = ShiftColors.Muted)
+        Text("Tap any exercise to view its animated demo and cues.", color = ShiftColors.Muted, fontSize = 13.sp)
+        exercises.forEachIndexed { index, (_, exercise) ->
+            val name = exercise?.name ?: "Missing exercise"
+            val prescription = exercise?.let { "${it.defaultSets}×${it.repRange}" }.orEmpty()
+            Surface(
+                color = ShiftColors.Obsidian,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(enabled = exercise != null) { if (exercise != null) onSelect(exercise) },
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("${index + 1}. $name", fontWeight = FontWeight.Medium)
+                        if (exercise != null && exercise.equipment.isNotBlank()) {
+                            Text(exercise.equipment, color = ShiftColors.Muted, fontSize = 12.sp)
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(prescription, color = ShiftColors.Steel, fontSize = 13.sp)
+                        if (exercise != null) {
+                            Text("Demo →", color = ShiftColors.Cyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
             }
         }
     }
