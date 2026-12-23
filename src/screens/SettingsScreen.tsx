@@ -1,7 +1,9 @@
+import { Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { alertRestDone } from "@/lib/audio.ts";
 import { reminderCopy } from "@/lib/training.ts";
 import { useStore } from "@/state/store.tsx";
 
@@ -68,11 +70,45 @@ export function SettingsScreen() {
   };
 
   return (
-    <div className="flex flex-col gap-4 pt-2">
+    <div className="flex flex-col gap-4 pt-1">
       <header>
         <p className="text-[11px] tracking-[0.18em] text-cyan uppercase">Phone</p>
         <h1 className="text-3xl font-semibold">Settings</h1>
       </header>
+
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="text-lg font-semibold">Rest timer</h2>
+        <p className="mt-1 text-sm leading-6 text-muted-foreground">
+          Default rest used when an exercise doesn't set its own, plus a chime and vibration check.
+        </p>
+        <div className="mt-3 grid grid-cols-4 gap-2">
+          {[60, 90, 120, 150].map((seconds) => (
+            <Button
+              key={seconds}
+              type="button"
+              variant={store.settings.restSeconds === seconds ? "default" : "outline"}
+              size="touch"
+              className="px-0"
+              onClick={() => store.updateSettings({ restSeconds: seconds })}
+            >
+              {seconds}s
+            </Button>
+          ))}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="touch"
+          className="mt-2 w-full"
+          onClick={() => {
+            alertRestDone();
+            setMessage("Played the rest-done chime (and vibration if supported).");
+          }}
+        >
+          <Volume2 className="size-4 text-cyan" />
+          Test rest chime
+        </Button>
+      </section>
 
       <section className="rounded-2xl border border-border bg-card p-4">
         <h2 className="text-lg font-semibold">Workout reminder</h2>

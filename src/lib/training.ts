@@ -155,3 +155,21 @@ export function reminderCopy(
 export function shiftLabel(load: ShiftLoad): string {
   return load === "patrol" ? "Patrol · ~10,000 steps" : "Tour · ~5,000 steps";
 }
+
+export function sessionDurationMinutes(startedAt: string, finishedAt: string | null): number | null {
+  if (!finishedAt) return null;
+  const start = Date.parse(startedAt);
+  const end = Date.parse(finishedAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
+  const minutes = Math.round((end - start) / 60_000);
+  if (minutes < 1 || minutes > 360) return null;
+  return minutes;
+}
+
+export function sessionsLast7Days(sessions: Session[], todayIso: string): number {
+  const [y, m, d] = todayIso.split("-").map(Number);
+  if (!y || !m || !d) return 0;
+  const cutoff = new Date(y, m - 1, d - 6);
+  const cutoffIso = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, "0")}-${String(cutoff.getDate()).padStart(2, "0")}`;
+  return sessions.filter((s) => s.completed && s.date >= cutoffIso && s.date <= todayIso).length;
+}
