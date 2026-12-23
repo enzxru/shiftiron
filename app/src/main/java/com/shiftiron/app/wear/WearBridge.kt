@@ -198,6 +198,7 @@ object WearBridge {
         if (logged) {
             val until = System.currentTimeMillis() + log.restSeconds.coerceAtLeast(15) * 1000L
             WearPrefs.saveRest(context, until)
+            com.shiftiron.app.reminder.RestTimerController.schedule(context, until)
         }
         publishFromDisk(context, forcePush = true)
     }
@@ -206,6 +207,7 @@ object WearBridge {
         val now = System.currentTimeMillis()
         val next = computeAdjustedRest(WearPrefs.restUntil(context), cmd, now)
         WearPrefs.saveRest(context, next)
+        com.shiftiron.app.reminder.RestTimerController.schedule(context, next)
         publishFromDisk(context, forcePush = true)
     }
 
@@ -236,6 +238,7 @@ object WearBridge {
             )
         }
         WearPrefs.saveRest(context, null)
+        com.shiftiron.app.reminder.RestTimerController.cancel(context)
         publishFromDisk(context, forcePush = true)
     }
 

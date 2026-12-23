@@ -234,12 +234,29 @@ object RestAlert {
             context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         } ?: return
         val pattern = longArrayOf(0, 250, 120, 250)
-        if (Build.VERSION.SDK_INT >= 26) {
-            vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(pattern, -1)
+        when {
+            Build.VERSION.SDK_INT >= 33 -> vibrateApi33(vibrator, pattern)
+            Build.VERSION.SDK_INT >= 26 -> {
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1), attrs)
+            }
+            else -> {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(pattern, -1)
+            }
         }
+    }
+
+    @RequiresApi(33)
+    private fun vibrateApi33(vibrator: Vibrator, pattern: LongArray) {
+        val attrs = android.os.VibrationAttributes.Builder()
+            .setUsage(android.os.VibrationAttributes.USAGE_ALARM)
+            .build()
+        vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1), attrs)
     }
 
     private const val SAMPLE_RATE = 44_100

@@ -76,8 +76,7 @@ data class AppState(
 class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(app, ShiftIronDatabase.get(app))
     private val message = MutableStateFlow<String?>(null)
-    val restUntil = MutableStateFlow<Long?>(null)
-    private var restJob: Job? = null
+    val restUntil: StateFlow<Long?> = com.shiftiron.app.reminder.RestTimerController.deadline
 
     private val snapshots = flow {
         repo.ensureSeeded()
@@ -100,6 +99,7 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppState())
 
     init {
+        com.shiftiron.app.reminder.RestTimerController.restore(getApplication())
         WearBridge.restoreRest(getApplication(), restUntil, ::setRestUntil)
         WearBridge.attach(
             app = getApplication(),
@@ -125,18 +125,7 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setRestUntil(until: Long?) {
-        restUntil.value = until
-        restJob?.cancel()
-        restJob = null
-        if (until == null) return
-        val deadline = until
-        restJob = viewModelScope.launch {
-            val wait = deadline - System.currentTimeMillis()
-            if (wait > 0) delay(wait)
-            if (restUntil.value != deadline) return@launch
-            restUntil.value = null
-            RestAlert.play(getApplication())
-        }
+        com.shiftiron.app.reminder.RestTimerController.schedule(getApplication(), until)
     }
 
     fun saveFuel(day: FuelDay) {
