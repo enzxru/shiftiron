@@ -15,4 +15,4 @@ description: Project guardrails for ShiftIron native Android + Wear OS updates, 
 
 ## Seeded Data & Room Migrations
 - Existing phones already have Room database state (`app/src/main/java/com/shiftiron/app/data/Repository.kt`) and `Downloads/ShiftIron` JSON archives. Whenever seeded exercises or default program days change in `Seed.kt`, also add a one-time idempotent migration in `Repository.kt` (guarded by a new key in `shiftiron_migrations` SharedPreferences, and run after `syncArchive()` restores) so installed phones pick up the update cleanly without losing logged sessions, ShiftFuel meals, or unrelated user edits.
-- Pair every new seeded exercise with a pose entry in `app/src/main/assets/diagrams.json`, and keep legacy diagram IDs intact so older backups and history stay valid.
+- Pair every new seeded exercise with a pose entry in `shared/src/main/assets/diagrams.json` (bundled into both phone and watch APKs), and keep legacy diagram IDs intact so older backups and history stay valid.

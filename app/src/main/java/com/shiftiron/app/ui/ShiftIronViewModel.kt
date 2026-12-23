@@ -35,6 +35,9 @@ import com.shiftiron.app.model.Settings
 import com.shiftiron.app.model.Snapshot
 import com.shiftiron.app.reminder.ReminderScheduler
 import com.shiftiron.app.wear.WearBridge
+import com.shiftiron.app.wear.computeAdjustedRest
+import com.shiftiron.sync.WatchLog
+import com.shiftiron.sync.WatchRestCommand
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -103,7 +106,13 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
             state = state,
             restUntil = restUntil,
             scope = viewModelScope,
-            onLogSet = ::logSet,
+            onLogSet = ::logSetFromWatch,
+            onRestAdjust = ::adjustRestFromWatch,
+            onStartSession = { startSession {} },
+            onFinishSession = { id ->
+                completeSession(id)
+                setRestUntil(null)
+            },
         )
     }
 
@@ -310,6 +319,41 @@ class ShiftIronViewModel(app: Application) : AndroidViewModel(app) {
             current.patchSession(sessionId) { logSet(it, exerciseId, setId, load) }
         }
         setRestUntil(System.currentTimeMillis() + restSeconds.coerceAtLeast(15) * 1000L)
+    }
+
+    fun logSetFromWatch(log: WatchLog) {
+        val session = state.value.sessions.find { it.id == log.sessionId } ?: return
+        val set = session.exercises.find { it.exerciseId == log.exerciseId }?.sets?.find { it.id == log.setId } ?: return
+        if (set.completed) return
+        val load = state.value.exercise(log.exerciseId)?.load ?: "weight"
+        val effectiveWeight = if (log.weightOverride) log.weight else set.weight
+        val effectiveReps = if (log.repsOverride) log.reps else set.reps
+        if (!setReadyToLog(effectiveWeight, effectiveReps, load)) return
+        mutate { current ->
+            current.patchSession(log.sessionId) { targetSession ->
+                val patched = if (log.weightOverride || log.repsOverride) {
+                    targetSession.copy(
+                        exercises = mapBlock(targetSession.exercises, log.exerciseId) { block ->
+                            block.copy(
+                                sets = block.sets.map { item ->
+                                    if (item.id != log.setId) item
+                                    else item.copy(weight = effectiveWeight, reps = effectiveReps)
+                                },
+                            )
+                        },
+                    )
+                } else {
+                    targetSession
+                }
+                logSet(patched, log.exerciseId, log.setId, load)
+            }
+        }
+        setRestUntil(System.currentTimeMillis() + log.restSeconds.coerceAtLeast(15) * 1000L)
+    }
+
+    fun adjustRestFromWatch(cmd: WatchRestCommand) {
+        val next = computeAdjustedRest(restUntil.value, cmd, System.currentTimeMillis())
+        setRestUntil(next)
     }
 
     fun addSet(sessionId: String, exerciseId: String) = mutate { current ->

@@ -7,13 +7,19 @@ import com.google.android.gms.wearable.Wearable
 import com.shiftiron.app.data.Repository
 import com.shiftiron.app.data.ShiftIronDatabase
 import com.shiftiron.app.data.logSet as applyLoggedSet
+import com.shiftiron.app.data.setReadyToLog
 import com.shiftiron.app.data.toModel
+import com.shiftiron.app.domain.dayAt
+import com.shiftiron.app.domain.mapBlock
+import com.shiftiron.app.domain.nowIso
 import com.shiftiron.app.domain.restSecondsFor
 import com.shiftiron.app.domain.todayIso
 import com.shiftiron.app.model.Session
 import com.shiftiron.app.ui.AppState
 import com.shiftiron.sync.WatchExercise
+import com.shiftiron.sync.WatchFinishCommand
 import com.shiftiron.sync.WatchLog
+import com.shiftiron.sync.WatchRestCommand
 import com.shiftiron.sync.WatchSet
 import com.shiftiron.sync.WatchWorkout
 import com.shiftiron.sync.WearPaths
@@ -38,7 +44,10 @@ object WearBridge {
 
     private val io = CoroutineScope(Dispatchers.IO)
     private val gate = Mutex()
-    private var onLog: ((String, String, String, Int) -> Unit)? = null
+    private var onLog: ((WatchLog) -> Unit)? = null
+    private var onRest: ((WatchRestCommand) -> Unit)? = null
+    private var onStart: (() -> Unit)? = null
+    private var onFinish: ((String) -> Unit)? = null
     private var collectJob: Job? = null
     private var trackedId: String? = null
     private var healthKey = ""
@@ -54,9 +63,15 @@ object WearBridge {
         state: StateFlow<AppState>,
         restUntil: StateFlow<Long?>,
         scope: CoroutineScope,
-        onLogSet: (String, String, String, Int) -> Unit,
+        onLogSet: (WatchLog) -> Unit,
+        onRestAdjust: (WatchRestCommand) -> Unit,
+        onStartSession: () -> Unit,
+        onFinishSession: (String) -> Unit,
     ) {
         onLog = onLogSet
+        onRest = onRestAdjust
+        onStart = onStartSession
+        onFinish = onFinishSession
         if (trackedId == null) trackedId = WearPrefs.tracked(app)
         collectJob?.cancel()
         collectJob = scope.launch {
@@ -82,6 +97,9 @@ object WearBridge {
 
     fun detach() {
         onLog = null
+        onRest = null
+        onStart = null
+        onFinish = null
         collectJob?.cancel()
         collectJob = null
     }
@@ -93,19 +111,46 @@ object WearBridge {
         if (known?.completed == true) return
         val handler = onLog
         if (handler != null) {
-            handler(log.sessionId, log.exerciseId, log.setId, log.restSeconds)
+            handler(log)
             return
         }
         io.launch { logFromDisk(context.applicationContext, log) }
+    }
+
+    fun onRestAdjust(context: Context, cmd: WatchRestCommand) {
+        val handler = onRest
+        if (handler != null) {
+            handler(cmd)
+            return
+        }
+        io.launch { adjustRestFromDisk(context.applicationContext, cmd) }
+    }
+
+    fun onStartSession(context: Context) {
+        val handler = onStart
+        if (handler != null) {
+            handler()
+            return
+        }
+        io.launch { startFromDisk(context.applicationContext) }
+    }
+
+    fun onFinishSession(context: Context, cmd: WatchFinishCommand) {
+        val handler = onFinish
+        if (handler != null) {
+            handler(cmd.sessionId)
+            return
+        }
+        io.launch { finishFromDisk(context.applicationContext, cmd.sessionId) }
     }
 
     fun onRefresh(context: Context) {
         io.launch {
             val state = lastState
             if (collectJob?.isActive == true && state != null) {
-                publish(context.applicationContext, state, lastRest)
+                publish(context.applicationContext, state, lastRest, forcePush = true)
             } else {
-                publishFromDisk(context.applicationContext)
+                publishFromDisk(context.applicationContext, forcePush = true)
             }
         }
     }
@@ -119,11 +164,34 @@ object WearBridge {
                 .find { it.exerciseId == log.exerciseId }
                 ?.sets
                 ?.find { it.id == log.setId }
-            if (set == null || set.completed || !com.shiftiron.app.data.setReadyToLog(set.weight, set.reps)) return@edit current
+            val load = current.exercises.find { it.id == log.exerciseId }?.load ?: "weight"
+            val effectiveWeight = if (log.weightOverride) log.weight else set?.weight
+            val effectiveReps = if (log.repsOverride) log.reps else set?.reps
+            if (set == null || set.completed || !setReadyToLog(effectiveWeight, effectiveReps, load)) return@edit current
             logged = true
             current.copy(
                 sessions = current.sessions.map { item ->
-                    if (item.id == log.sessionId) applyLoggedSet(item, log.exerciseId, log.setId) else item
+                    if (item.id != log.sessionId) item
+                    else {
+                        val patched = if (log.weightOverride || log.repsOverride) {
+                            item.copy(
+                                exercises = mapBlock(item.exercises, log.exerciseId) { block ->
+                                    block.copy(
+                                        sets = block.sets.map { target ->
+                                            if (target.id != log.setId) target
+                                            else target.copy(
+                                                weight = effectiveWeight,
+                                                reps = effectiveReps,
+                                            )
+                                        },
+                                    )
+                                },
+                            )
+                        } else {
+                            item
+                        }
+                        applyLoggedSet(patched, log.exerciseId, log.setId, load)
+                    }
                 },
             )
         }
@@ -131,10 +199,47 @@ object WearBridge {
             val until = System.currentTimeMillis() + log.restSeconds.coerceAtLeast(15) * 1000L
             WearPrefs.saveRest(context, until)
         }
-        publishFromDisk(context)
+        publishFromDisk(context, forcePush = true)
     }
 
-    private suspend fun publishFromDisk(context: Context) {
+    private suspend fun adjustRestFromDisk(context: Context, cmd: WatchRestCommand) {
+        val now = System.currentTimeMillis()
+        val next = computeAdjustedRest(WearPrefs.restUntil(context), cmd, now)
+        WearPrefs.saveRest(context, next)
+        publishFromDisk(context, forcePush = true)
+    }
+
+    private suspend fun startFromDisk(context: Context) {
+        val repo = Repository(context, ShiftIronDatabase.get(context))
+        repo.ensureSeeded()
+        repo.startSession()
+        publishFromDisk(context, forcePush = true)
+    }
+
+    private suspend fun finishFromDisk(context: Context, sessionId: String) {
+        val repo = Repository(context, ShiftIronDatabase.get(context))
+        repo.edit { current ->
+            val session = current.sessions.find { it.id == sessionId && !it.completed } ?: return@edit current
+            val finished = session.copy(completed = true, finishedAt = nowIso())
+            current.copy(
+                sessions = current.sessions.map { if (it.id == sessionId) finished else it },
+                programs = current.programs.map { program ->
+                    if (program.id != session.programId || program.days.isEmpty()) program
+                    else if (dayAt(program)?.id != session.dayId) program
+                    else program.copy(nextDayIndex = (program.nextDayIndex + 1) % program.days.size)
+                },
+                settings = if (current.settings.activeSessionId == sessionId) {
+                    current.settings.copy(activeSessionId = null)
+                } else {
+                    current.settings
+                },
+            )
+        }
+        WearPrefs.saveRest(context, null)
+        publishFromDisk(context, forcePush = true)
+    }
+
+    private suspend fun publishFromDisk(context: Context, forcePush: Boolean = false) {
         val repo = Repository(context, ShiftIronDatabase.get(context))
         val snapshot = repo.read()
         val fuel = ShiftIronDatabase.get(context).fuel().forDate(todayIso())?.toModel()
@@ -146,10 +251,15 @@ object WearBridge {
             settings = snapshot.settings,
             fuelToday = fuel,
         )
-        publish(context, state, WearPrefs.restUntil(context))
+        publish(context, state, WearPrefs.restUntil(context), forcePush = forcePush)
     }
 
-    private suspend fun publish(context: Context, state: AppState, restUntil: Long?) {
+    private suspend fun publish(
+        context: Context,
+        state: AppState,
+        restUntil: Long?,
+        forcePush: Boolean = false,
+    ) {
         withContext(Dispatchers.IO) {
             gate.withLock {
                 if (!state.ready) return@withLock
@@ -177,8 +287,8 @@ object WearBridge {
                     }
                 }
                 if (session == null) {
-                    val idle = WatchWorkout()
-                    if (idle != lastPushed) {
+                    val idle = describeIdle(state)
+                    if (forcePush || idle != lastPushed) {
                         lastPushed = idle
                         latest.value = idle
                         push(context, idle)
@@ -207,7 +317,7 @@ object WearBridge {
                     heartRateAvg = healthBits.heartRateAvg,
                     caloriesKcal = healthBits.caloriesKcal,
                 )
-                if (workout == lastPushed) return@withLock
+                if (!forcePush && workout == lastPushed) return@withLock
                 lastPushed = workout
                 latest.value = workout
                 push(context, workout)
@@ -222,6 +332,16 @@ object WearBridge {
             }.asPutDataRequest().setUrgent()
             Wearable.getDataClient(context).putDataItem(request).await()
         }
+    }
+
+    private fun describeIdle(state: AppState): WatchWorkout {
+        val next = state.nextDay
+        val program = state.activeProgram
+        return WatchWorkout(
+            nextDayName = next?.name.orEmpty(),
+            nextProgramName = program?.name.orEmpty(),
+            nextExerciseCount = next?.exerciseIds?.size ?: 0,
+        )
     }
 
     private fun describe(state: AppState, session: Session, live: Boolean, restUntil: Long?): WatchWorkout {
@@ -247,10 +367,25 @@ object WearBridge {
             )
         }
         val exercises = session.exercises.map { exercise ->
-            val name = state.exercise(exercise.exerciseId)?.name ?: exercise.name
+            val info = state.exercise(exercise.exerciseId)
+            val name = info?.name ?: exercise.name
+            val exRest = restSecondsFor(
+                name,
+                info?.equipment.orEmpty(),
+                info?.restSeconds ?: state.settings.restSeconds,
+                state.fuelToday,
+                session.shiftLoad,
+            )
             WatchExercise(
                 id = exercise.exerciseId,
                 name = name,
+                load = info?.load ?: "weight",
+                repRange = info?.repRange.orEmpty(),
+                equipment = info?.equipment.orEmpty(),
+                restSeconds = exRest,
+                diagramId = info?.diagramId.orEmpty(),
+                muscles = info?.muscles.orEmpty(),
+                cues = info?.cues.orEmpty(),
                 sets = exercise.sets.map { item ->
                     WatchSet(id = item.id, weight = item.weight, reps = item.reps, completed = item.completed)
                 },
@@ -258,6 +393,9 @@ object WearBridge {
         }
         val completedSets = session.exercises.sumOf { exercise -> exercise.sets.count { it.completed } }
         val totalSets = session.exercises.sumOf { it.sets.size }
+        val startedAtEpoch = runCatching { Instant.parse(session.startedAt).toEpochMilli() }.getOrDefault(0L)
+        val next = state.nextDay
+        val program = state.activeProgram
         return WatchWorkout(
             active = live,
             finished = session.completed,
@@ -266,6 +404,13 @@ object WearBridge {
             programName = session.programName,
             exerciseId = block?.exerciseId.orEmpty(),
             exerciseName = template?.name ?: block?.name.orEmpty(),
+            load = template?.load ?: "weight",
+            repRange = template?.repRange.orEmpty(),
+            targetRir = "1–2 RIR",
+            equipment = template?.equipment.orEmpty(),
+            diagramId = template?.diagramId.orEmpty(),
+            muscles = template?.muscles.orEmpty(),
+            cues = template?.cues.orEmpty(),
             setId = set?.id.orEmpty(),
             setNumber = if (setIndex >= 0) setIndex + 1 else 0,
             setCount = block?.sets?.size ?: 0,
@@ -275,7 +420,11 @@ object WearBridge {
             totalSets = totalSets,
             restUntilEpoch = restUntil?.takeIf { it > System.currentTimeMillis() } ?: 0L,
             restSeconds = restSeconds,
+            startedAtEpoch = startedAtEpoch,
             canLog = live && set != null && !set.completed,
+            nextDayName = next?.name.orEmpty(),
+            nextProgramName = program?.name.orEmpty(),
+            nextExerciseCount = next?.exerciseIds?.size ?: 0,
             exercises = exercises,
         )
     }
@@ -285,6 +434,13 @@ object WearBridge {
         val instant = runCatching { Instant.parse(raw) }.getOrNull() ?: return false
         return !instant.isBefore(Instant.now().minus(18, ChronoUnit.HOURS))
     }
+}
+
+internal fun computeAdjustedRest(currentUntil: Long?, cmd: WatchRestCommand, nowEpoch: Long): Long? {
+    if (cmd.skip) return null
+    val base = currentUntil?.takeIf { it > nowEpoch } ?: nowEpoch
+    val updated = base + cmd.deltaSeconds * 1000L
+    return updated.takeIf { it > nowEpoch }
 }
 
 private object WearPrefs {
