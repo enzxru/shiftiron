@@ -128,10 +128,10 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
     }
     val shift = session.shiftLoad
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SectionCard {
+        SectionCard(borderColor = if (allSetsDone) ShiftColors.Ok.copy(alpha = 0.55f) else ShiftColors.Line) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 MotionText(
                     session.programName.uppercase(),

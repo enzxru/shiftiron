@@ -36,11 +36,11 @@ fun ProgramsScreen(
     val visible = state.programs.filter { showArchived || !it.archived }
     val archivedCount = state.programs.count { it.archived }
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("PLANS", color = ShiftColors.Cyan, fontSize = 11.sp, letterSpacing = 1.2.sp)
-        Text("Programs", fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
+        Text("PLANS", color = ShiftColors.Cyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
+        Text("Programs", fontSize = 32.sp, fontWeight = FontWeight.Bold)
         Text("Swap blocks without losing the log. The late-night split is fully editable.", color = ShiftColors.Muted)
         if (visible.isEmpty()) {
             SectionCard {
@@ -48,21 +48,39 @@ fun ProgramsScreen(
             }
         }
         visible.forEach { program ->
-            SectionCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(program.name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            val isActive = state.settings.activeProgramId == program.id
+            SectionCard(borderColor = if (isActive) ShiftColors.Cyan.copy(alpha = 0.55f) else ShiftColors.Line) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(program.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        if (isActive) {
+                            Text(
+                                "ACTIVE",
+                                color = ShiftColors.Cyan,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                            )
+                        }
+                    }
                     Text(
                         "${program.days.size} days" +
-                            (if (program.archived) " · archived" else "") +
-                            (if (state.settings.activeProgramId == program.id) " · active" else ""),
+                            (if (program.archived) " · archived" else ""),
                         color = ShiftColors.Muted,
+                        fontSize = 13.sp,
                     )
-                    if (program.description.isNotBlank()) Text(program.description, color = ShiftColors.Steel)
-                    TouchButton("Edit") { onOpen(program.id) }
-                    if (state.settings.activeProgramId != program.id && !program.archived) {
-                        TouchButton("Make active", outline = true) { vm.setActiveProgram(program.id) }
+                    if (program.description.isNotBlank()) Text(program.description, color = ShiftColors.Steel, fontSize = 14.sp)
+                    TouchButton("Edit plan") { onOpen(program.id) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!isActive && !program.archived) {
+                            TouchButton("Make active", Modifier.weight(1f), outline = true) { vm.setActiveProgram(program.id) }
+                        }
+                        TouchButton("Duplicate", Modifier.weight(1f), outline = true) { vm.duplicateProgram(program.id) }
                     }
-                    TouchButton("Duplicate", outline = true) { vm.duplicateProgram(program.id) }
                     QuietButton(if (program.archived) "Restore" else "Archive") {
                         vm.setArchived(program.id, !program.archived)
                     }

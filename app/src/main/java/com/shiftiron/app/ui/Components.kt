@@ -59,21 +59,41 @@ fun TouchButton(
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val mod = modifier.fillMaxWidth().heightIn(min = 56.dp).tapScale(enabled, interaction)
+    val shape = RoundedCornerShape(16.dp)
+    val mod = modifier.fillMaxWidth().heightIn(min = 52.dp).tapScale(enabled, interaction)
     if (outline) {
         OutlinedButton(
             onClick = onClick,
             modifier = mod,
             enabled = enabled,
+            shape = shape,
+            border = androidx.compose.foundation.BorderStroke(1.dp, ShiftColors.Line),
+            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                containerColor = ShiftColors.Panel,
+                contentColor = ShiftColors.Ink,
+                disabledContainerColor = ShiftColors.Charcoal,
+                disabledContentColor = ShiftColors.Muted,
+            ),
             interactionSource = interaction,
-        ) { MotionLabel(text) }
+        ) {
+            MotionLabel(text, fontWeight = FontWeight.SemiBold)
+        }
     } else {
         Button(
             onClick = onClick,
             modifier = mod,
             enabled = enabled,
+            shape = shape,
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                containerColor = ShiftColors.Cyan,
+                contentColor = ShiftColors.OnCyan,
+                disabledContainerColor = ShiftColors.Secondary,
+                disabledContentColor = ShiftColors.Muted,
+            ),
             interactionSource = interaction,
-        ) { MotionLabel(text) }
+        ) {
+            MotionLabel(text, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -83,8 +103,9 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit
     TextButton(
         onClick = onClick,
         interactionSource = interaction,
-        modifier = modifier.heightIn(min = 48.dp).tapScale(interaction = interaction),
-    ) { MotionLabel(text) }
+        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = ShiftColors.Cyan),
+        modifier = modifier.heightIn(min = 44.dp).tapScale(interaction = interaction),
+    ) { MotionLabel(text, fontWeight = FontWeight.Medium) }
 }
 
 @Composable
@@ -172,11 +193,16 @@ fun DetailSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun SectionCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun SectionCard(
+    modifier: Modifier = Modifier,
+    borderColor: androidx.compose.ui.graphics.Color = ShiftColors.Line,
+    content: @Composable () -> Unit,
+) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = ShiftColors.Charcoal,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
         content = content,
     )
 }

@@ -57,11 +57,11 @@ fun SettingsScreen(state: AppState, vm: ShiftIronViewModel) {
         if (uri != null) vm.importFrom(uri)
     }
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("PHONE", color = ShiftColors.Cyan, fontSize = 11.sp, letterSpacing = 1.2.sp)
-        Text("Settings", fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
+        Text("PHONE", color = ShiftColors.Cyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
+        Text("Settings", fontSize = 32.sp, fontWeight = FontWeight.Bold)
         SectionCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Rest timer", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)

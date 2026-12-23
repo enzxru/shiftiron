@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 
 object Motion {
     const val Tap = 90
@@ -55,13 +56,18 @@ fun Modifier.tapScale(enabled: Boolean = true, interaction: MutableInteractionSo
 }
 
 @Composable
-fun MotionLabel(text: String) {
+fun MotionLabel(text: String, fontWeight: FontWeight? = null) {
     AnimatedContent(
         targetState = text,
         transitionSpec = { statusMove() },
         label = "label",
     ) { value ->
-        Text(value, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 3)
+        Text(
+            value,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            fontWeight = fontWeight,
+            maxLines = 3,
+        )
     }
 }
 
@@ -119,7 +125,22 @@ fun PressChip(
         selected = selected,
         onClick = onClick,
         enabled = enabled,
-        label = { Text(label, maxLines = 2) },
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+            containerColor = com.shiftiron.app.ui.theme.ShiftColors.Panel,
+            labelColor = com.shiftiron.app.ui.theme.ShiftColors.Ink,
+            selectedContainerColor = Color(0xFF14323C),
+            selectedLabelColor = com.shiftiron.app.ui.theme.ShiftColors.Cyan,
+        ),
+        border = androidx.compose.material3.FilterChipDefaults.filterChipBorder(
+            enabled = enabled,
+            selected = selected,
+            borderColor = com.shiftiron.app.ui.theme.ShiftColors.Line,
+            selectedBorderColor = com.shiftiron.app.ui.theme.ShiftColors.Cyan,
+            borderWidth = androidx.compose.ui.unit.Dp(1f),
+            selectedBorderWidth = androidx.compose.ui.unit.Dp(1f),
+        ),
+        label = { Text(label, maxLines = 2, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium) },
         interactionSource = interaction,
         modifier = modifier.tapScale(enabled, interaction),
     )

@@ -49,11 +49,11 @@ fun HistoryScreen(state: AppState, vm: ShiftIronViewModel, onOpen: (String) -> U
         }
     }
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("LOG", color = ShiftColors.Cyan, fontSize = 11.sp, letterSpacing = 1.2.sp)
-        Text("History", fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
+        Text("LOG", color = ShiftColors.Cyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
+        Text("History", fontSize = 32.sp, fontWeight = FontWeight.Bold)
         Text(
             "Finished sessions stay here when you archive, switch, or duplicate a program. Change a date without touching the sets.",
             color = ShiftColors.Muted,
@@ -158,7 +158,8 @@ fun HistoryScreen(state: AppState, vm: ShiftIronViewModel, onOpen: (String) -> U
                                         val logged = block.sets.filter { it.completed }
                                         Surface(
                                             color = ShiftColors.Obsidian,
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(14.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF202833)),
                                             modifier = Modifier.fillMaxWidth(),
                                         ) {
                                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -189,17 +190,25 @@ fun HistoryScreen(state: AppState, vm: ShiftIronViewModel, onOpen: (String) -> U
 
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier, accent: Boolean = false) {
-    Surface(modifier, color = ShiftColors.Obsidian, shape = RoundedCornerShape(12.dp)) {
+    Surface(
+        modifier = modifier,
+        color = ShiftColors.Obsidian,
+        shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (accent) ShiftColors.Cyan.copy(alpha = 0.4f) else androidx.compose.ui.graphics.Color(0xFF202833),
+        ),
+    ) {
         Column(
-            Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+            Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(label.uppercase(), color = ShiftColors.Muted, fontSize = 11.sp, letterSpacing = 0.6.sp)
+            Text(label.uppercase(), color = ShiftColors.Muted, fontSize = 11.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Medium)
             Text(
                 value,
                 color = if (accent) ShiftColors.Cyan else ShiftColors.Ink,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
             )
         }
     }
