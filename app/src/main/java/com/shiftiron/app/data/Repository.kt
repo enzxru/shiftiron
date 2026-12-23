@@ -49,18 +49,7 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
 
     suspend fun saveFuel(day: FuelDay) {
         val prior = db.fuel().forDate(day.date)?.toModel()
-        val kept = if (day.receivedAtEpoch > 0L || prior == null) {
-            day
-        } else {
-            day.copy(
-                receivedAtEpoch = prior.receivedAtEpoch,
-                receivedCalories = prior.receivedCalories,
-                receivedProtein = prior.receivedProtein,
-                receivedCarbs = prior.receivedCarbs,
-                receivedFat = prior.receivedFat,
-            )
-        }
-        db.fuel().upsert(kept.toEntity())
+        db.fuel().upsert(mergeFuelDay(day, prior).toEntity())
     }
 
     suspend fun applyBroadcastShift(date: String, explicit: String?) {
@@ -484,3 +473,23 @@ fun migrateLowerB(snapshot: Snapshot): Pair<Snapshot, Boolean> {
         snapshot.copy(exercises = exercises, programs = programs) to true
     }
 }
+
+internal fun mergeFuelDay(incoming: FuelDay, prior: FuelDay?): FuelDay {
+    if (prior == null) return incoming
+    val preserveSteps = incoming.source == FuelDay.SOURCE_BROADCAST &&
+        incoming.stepsToday <= 0 &&
+        prior.stepsToday > 0
+    val withSteps = if (preserveSteps) incoming.copy(stepsToday = prior.stepsToday) else incoming
+    return if (withSteps.receivedAtEpoch > 0L) {
+        withSteps
+    } else {
+        withSteps.copy(
+            receivedAtEpoch = prior.receivedAtEpoch,
+            receivedCalories = prior.receivedCalories,
+            receivedProtein = prior.receivedProtein,
+            receivedCarbs = prior.receivedCarbs,
+            receivedFat = prior.receivedFat,
+        )
+    }
+}
+
