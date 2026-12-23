@@ -246,69 +246,77 @@ fun WorkoutScreen(state: AppState, vm: ShiftIronViewModel, sessionId: String?, o
                 "Last ${formatSetLoad(previous.weight, previous.reps, load)}"
             }
             val current = block.sets.firstOrNull { !it.completed } ?: block.sets.lastOrNull()
-            SectionCard {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val rest = restSecondsFor(
+                exerciseName,
+                template?.equipment ?: "",
+                template?.restSeconds ?: state.settings.restSeconds,
+                state.fuelToday,
+                shift,
+            )
+            val prescription = template?.let { "${it.repRange} · rest ${rest}s" } ?: "Custom · rest ${rest}s"
+            SectionCard(borderColor = if (blockDone) ShiftColors.Ok.copy(alpha = 0.45f) else ShiftColors.Line) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
-                        Modifier.fillMaxWidth().clickable {
-                            openId = if (open) null else block.exerciseId
-                        },
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { openId = if (open) null else block.exerciseId },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 if (blockDone) "✓ $exerciseName" else exerciseName,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (blockDone) ShiftColors.Ok else ShiftColors.Ink,
                             )
-                            if (previousText != null) Text(previousText, color = ShiftColors.Steel)
+                            Text(
+                                text = if (previousText != null) "$prescription · $previousText" else prescription,
+                                color = ShiftColors.Steel,
+                                fontSize = 13.sp,
+                            )
                         }
-                        MotionText(
-                            "$doneCount/${block.sets.size}",
-                            color = if (blockDone) ShiftColors.Ok else ShiftColors.Cyan,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MotionText(
+                                "$doneCount/${block.sets.size}",
+                                color = if (blockDone) ShiftColors.Ok else ShiftColors.Cyan,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = if (open) "Hide" else "Open",
+                                color = ShiftColors.Muted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
-                    QuietButton(if (open) "Minimize" else "Expand") {
-                        openId = if (open) null else block.exerciseId
-                    }
-                    val rest = restSecondsFor(
-                        exerciseName,
-                        template?.equipment ?: "",
-                        template?.restSeconds ?: state.settings.restSeconds,
-                        state.fuelToday,
-                        shift,
-                    )
                     if (open) {
                         FadeIn {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val howToPress = remember { MutableInteractionSource() }
-                            val cuePress = remember { MutableInteractionSource() }
-                            TextButton(
-                                onClick = {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                CompactActionPill(
+                                    label = "How to & demo",
+                                    accent = true,
+                                    modifier = Modifier.weight(1f),
+                                ) {
                                     popup = null
                                     pickingDate = false
                                     howToId = block.exerciseId
-                                },
-                                interactionSource = howToPress,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                modifier = Modifier.heightIn(min = 48.dp).tapScale(interaction = howToPress),
-                            ) { Text("How to") }
-                            TextButton(
-                                onClick = {
+                                }
+                                CompactActionPill(
+                                    label = if (warmup != null) "Warm-up & cues" else "Cues",
+                                    accent = false,
+                                    modifier = Modifier.weight(1f),
+                                ) {
                                     howToId = null
                                     pickingDate = false
                                     popup = WorkoutPopup.Cues(block.exerciseId)
-                                },
-                                interactionSource = cuePress,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                modifier = Modifier.heightIn(min = 48.dp).tapScale(interaction = cuePress),
-                            ) { Text(if (warmup != null) "Warm-up" else "Cues") }
-                        }
-                        Text(
-                            template?.let { "${it.repRange} · rest ${rest}s" } ?: "Custom · rest ${rest}s",
-                            color = ShiftColors.Muted,
-                        )
+                                }
+                            }
                         }
                         if (editingPast) {
                             if (block.sets.isEmpty()) {
@@ -572,17 +580,17 @@ private fun SetRow(
             )
         }
         Text("Reps in reserve · target 1–2", color = ShiftColors.Muted, fontSize = 12.sp)
-        FlowRow(
+        Row(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             listOf(0, 1, 2, 3, 4).forEach { value ->
                 val selected = set.rir == value
-                PressChip(
+                CenteredPill(
                     label = if (value == 4) "4+" else "$value",
                     selected = selected,
                     onClick = { onRir(if (selected) null else value) },
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                 )
             }
         }
@@ -609,6 +617,76 @@ private fun SetRow(
 }
 
 @Composable
+private fun CompactActionPill(
+    label: String,
+    accent: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    androidx.compose.material3.Surface(
+        modifier = modifier
+            .heightIn(min = 40.dp)
+            .tapScale(interaction = interaction),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        color = if (accent) androidx.compose.ui.graphics.Color(0xFF14323C) else ShiftColors.Panel,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (accent) ShiftColors.Cyan.copy(alpha = 0.55f) else ShiftColors.Line,
+        ),
+        onClick = onClick,
+        interactionSource = interaction,
+    ) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                color = if (accent) ShiftColors.Cyan else ShiftColors.Ink,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CenteredPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    androidx.compose.material3.Surface(
+        modifier = modifier.tapScale(interaction = interaction),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+        color = if (selected) androidx.compose.ui.graphics.Color(0xFF14323C) else ShiftColors.Panel,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (selected) ShiftColors.Cyan else ShiftColors.Line,
+        ),
+        onClick = onClick,
+        interactionSource = interaction,
+    ) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                color = if (selected) ShiftColors.Cyan else ShiftColors.Ink,
+                fontSize = 14.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
 private fun NumberField(
     label: String,
     value: Double?,
@@ -622,7 +700,7 @@ private fun NumberField(
     LaunchedEffect(value) {
         if (!focused) text = value?.let(::trimNumber) ?: ""
     }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ShiftField(
             value = text,
             onValueChange = { raw ->
@@ -640,7 +718,7 @@ private fun NumberField(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             steps.forEach { delta ->
                 val caption = if (delta > 0) "+${trimNumber(delta)}" else trimNumber(delta)
-                PressChip(
+                CenteredPill(
                     label = caption,
                     selected = false,
                     onClick = {
@@ -648,7 +726,7 @@ private fun NumberField(
                         text = trimNumber(next)
                         onValue(next)
                     },
-                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 42.dp),
                 )
             }
         }
