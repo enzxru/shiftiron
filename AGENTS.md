@@ -6,6 +6,7 @@ description: Project guardrails for ShiftIron updates, exercise selection, and d
 
 ## Git & Deployment
 - When the user requests an update to this repo, verify `npm run lint` and `npm run build` pass, then commit and push directly to `main` without asking first (pushes to `main` deploy GitHub Pages via `.github/workflows/deploy.yml`).
+- After every pushed update, explicitly clarify whether the user needs to download/install an updated APK over their current version (ShiftIron is a web PWA on GitHub Pages with auto-updating Workbox caching—no APK download is needed unless native Android/APK packaging is added or changed).
 
 ## Exercise & Program Updates
 - When adding or replacing exercises, prefer movements that do not require specialty machines (use dumbbells, barbells, basic benches, mats, or bodyweight) so workouts never stall if a gym lacks a specific machine.
