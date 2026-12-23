@@ -76,6 +76,60 @@ class LogSetTest {
         assertEquals(1, migrated.sessions.size)
     }
 
+    @Test
+    fun migrateUpperBPullupReplacesPullupInProgramAndActiveSession() {
+        val base = freshSnapshot()
+        val legacyProgram = base.programs.first().let { prog ->
+            prog.copy(
+                days = prog.days.map { day ->
+                    if (day.id == "day-upper-b") {
+                        day.copy(exerciseIds = listOf("ex-pulldown", "ex-shoulder-press", "ex-pull-up", "ex-lateral-raise", "ex-cable-curl"))
+                    } else {
+                        day
+                    }
+                },
+            )
+        }
+        val activeSession = Session(
+            id = "active-upper-b",
+            programId = legacyProgram.id,
+            programName = legacyProgram.name,
+            dayId = "day-upper-b",
+            dayName = "Upper Body B",
+            date = "2026-12-22",
+            shiftLoad = "INTERIOR_TOUR",
+            startedAt = "2026-12-22T23:00:00Z",
+            finishedAt = null,
+            completed = false,
+            exercises = listOf(
+                SessionExercise("ex-pulldown", "Lat pulldown", "", listOf(SetLog("s1", 30.0, 10.0, 2, "", true))),
+                SessionExercise("ex-pull-up", "Pull-up", "", listOf(SetLog("s2", null, 8.0, null, "", false))),
+            ),
+        )
+        val snapshot = base.copy(
+            exercises = base.exercises.filterNot { it.id == "ex-underhand-pulldown" },
+            programs = listOf(legacyProgram),
+            sessions = listOf(activeSession),
+            settings = base.settings.copy(activeSessionId = activeSession.id),
+        )
+
+        val (migrated, changed) = migrateUpperBPullup(snapshot)
+        assertTrue(changed)
+        val upperB = migrated.programs.first().days.first { it.id == "day-upper-b" }
+        assertEquals(
+            listOf("ex-pulldown", "ex-shoulder-press", "ex-db-row", "ex-lateral-raise", "ex-cable-curl"),
+            upperB.exerciseIds,
+        )
+        assertTrue(migrated.exercises.any { it.id == "ex-pull-up" })
+        assertTrue(migrated.exercises.any { it.id == "ex-underhand-pulldown" })
+        assertEquals("ex-db-row", migrated.sessions.first().exercises[1].exerciseId)
+        assertEquals("One-arm dumbbell row", migrated.sessions.first().exercises[1].name)
+        assertTrue(migrated.sessions.first().exercises[0].sets.first().completed)
+
+        val (_, secondChanged) = migrateUpperBPullup(migrated)
+        assertFalse(secondChanged)
+    }
+
     private fun session(weight: Double?, reps: Double?) = Session(
         id = "session",
         programId = "program",

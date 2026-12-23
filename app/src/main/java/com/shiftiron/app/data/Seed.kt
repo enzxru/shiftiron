@@ -307,6 +307,21 @@ fun seedExercises(): List<Exercise> = listOf(
         "bodyweight",
     ),
     exercise(
+        "ex-underhand-pulldown",
+        "Underhand lat pulldown",
+        "Lat pulldown",
+        listOf("lats", "biceps"),
+        listOf(
+            "Shoulder-width underhand grip (palms facing you) to train the chin-up pattern at a scalable load.",
+            "Drive the elbows down toward the ribs and pause at the upper chest.",
+            "Control the stretch back up without shrugging. Leave 1–2 reps in reserve.",
+        ),
+        "lat-pulldown",
+        2,
+        "8–10",
+        90,
+    ),
+    exercise(
         "ex-lateral-raise",
         "Dumbbell lateral raise",
         "Dumbbells",
@@ -551,7 +566,7 @@ fun lateNightProgram(now: String = nowIso()): Program {
             exerciseIds = listOf(
                 "ex-pulldown",
                 "ex-shoulder-press",
-                "ex-pull-up",
+                "ex-db-row",
                 "ex-lateral-raise",
                 "ex-cable-curl",
             ),

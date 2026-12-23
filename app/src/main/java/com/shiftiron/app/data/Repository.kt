@@ -78,7 +78,10 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
             }
         }
         if (fresh) {
-            prefs.edit().putBoolean(LOWER_B_MIGRATION_KEY, true).apply()
+            prefs.edit()
+                .putBoolean(LOWER_B_MIGRATION_KEY, true)
+                .putBoolean(UPPER_B_PULLUP_MIGRATION_KEY, true)
+                .apply()
             return
         }
         val missing = seedExercises().filter { seed -> read().exercises.none { it.id == seed.id } }
@@ -92,12 +95,23 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
             applyLowerBMigration()
             prefs.edit().putBoolean(LOWER_B_MIGRATION_KEY, true).apply()
         }
+        if (!prefs.getBoolean(UPPER_B_PULLUP_MIGRATION_KEY, false)) {
+            applyUpperBPullupMigration()
+            prefs.edit().putBoolean(UPPER_B_PULLUP_MIGRATION_KEY, true).apply()
+        }
     }
 
     private suspend fun applyLowerBMigration() {
-        val (migrated, changed) = migrateLowerB(read())
+        val (_, changed) = migrateLowerB(read())
         if (changed) {
             edit { current -> migrateLowerB(current).first }
+        }
+    }
+
+    private suspend fun applyUpperBPullupMigration() {
+        val (_, changed) = migrateUpperBPullup(read())
+        if (changed) {
+            edit { current -> migrateUpperBPullup(current).first }
         }
     }
 
@@ -122,9 +136,11 @@ class Repository(private val context: Context, private val db: ShiftIronDatabase
         val restored = importJson(json) == null
         if (restored) {
             applyLowerBMigration()
+            applyUpperBPullupMigration()
             context.getSharedPreferences(MIGRATIONS_PREFS, Context.MODE_PRIVATE)
                 .edit()
                 .putBoolean(LOWER_B_MIGRATION_KEY, true)
+                .putBoolean(UPPER_B_PULLUP_MIGRATION_KEY, true)
                 .apply()
         }
         return restored
@@ -391,6 +407,7 @@ fun logSet(session: Session, exerciseId: String, setId: String, load: String = "
 
 private const val MIGRATIONS_PREFS = "shiftiron_migrations"
 private const val LOWER_B_MIGRATION_KEY = "migration_lower_b_no_machine_v1"
+private const val UPPER_B_PULLUP_MIGRATION_KEY = "migration_upper_b_replace_pullup_v1"
 
 private val LEGACY_LOWER_B_ORDER = listOf(
     "ex-rdl",
@@ -471,6 +488,64 @@ fun migrateLowerB(snapshot: Snapshot): Pair<Snapshot, Boolean> {
         snapshot to false
     } else {
         snapshot.copy(exercises = exercises, programs = programs) to true
+    }
+}
+
+fun migrateUpperBPullup(snapshot: Snapshot): Pair<Snapshot, Boolean> {
+    val existingIds = snapshot.exercises.map { it.id }.toSet()
+    val requiredIds = setOf("ex-db-row", "ex-underhand-pulldown")
+    val additions = seedExercises().filter { it.id in requiredIds && it.id !in existingIds }
+    val dbRow = (snapshot.exercises + additions).find { it.id == "ex-db-row" }
+
+    var changed = additions.isNotEmpty()
+    val programs = snapshot.programs.map { program ->
+        var programChanged = false
+        val days = program.days.map { day ->
+            if ("ex-pull-up" !in day.exerciseIds) {
+                day
+            } else {
+                val seen = linkedSetOf<String>()
+                day.exerciseIds.forEach { id -> seen.add(if (id == "ex-pull-up") "ex-db-row" else id) }
+                programChanged = true
+                day.copy(exerciseIds = seen.toList())
+            }
+        }
+        if (!programChanged) program else {
+            changed = true
+            program.copy(days = days)
+        }
+    }
+
+    val activeId = snapshot.settings.activeSessionId
+    val sessions = snapshot.sessions.map { session ->
+        if (session.id != activeId || session.completed || dbRow == null) {
+            session
+        } else {
+            val hasDbRow = session.exercises.any { it.exerciseId == "ex-db-row" }
+            var sessionChanged = false
+            val updatedBlocks = session.exercises.map { block ->
+                if (block.exerciseId == "ex-pull-up" && !hasDbRow && block.sets.none { it.completed }) {
+                    sessionChanged = true
+                    block.copy(exerciseId = dbRow.id, name = dbRow.name)
+                } else {
+                    block
+                }
+            }
+            if (!sessionChanged) session else {
+                changed = true
+                session.copy(exercises = updatedBlocks)
+            }
+        }
+    }
+
+    return if (!changed) {
+        snapshot to false
+    } else {
+        snapshot.copy(
+            exercises = snapshot.exercises + additions,
+            programs = programs,
+            sessions = sessions,
+        ) to true
     }
 }
 
